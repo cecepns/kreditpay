@@ -7,7 +7,7 @@ import {
   Share2,
   Smartphone,
 } from "lucide-react";
-import logoImg from "@/assets/logo.png";
+import logoImg from "@/assets/logo-baru-icon.png";
 import Modal from "@/components/ui/Modal";
 import { getAndroidChromeIntentUrl, isAndroidDevice } from "@/utils/pwa";
 

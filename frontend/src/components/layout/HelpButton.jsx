@@ -386,10 +386,10 @@ export default function HelpButton() {
                   return (
                     <div
                       key={m.id}
-                      className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}
+                      className={`flex flex-col min-w-0 ${isMe ? "items-end" : "items-start"}`}
                     >
                       <div
-                        className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed shadow-xs ${
+                        className={`min-w-0 max-w-[85%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed shadow-xs ${
                           isMe
                             ? "bg-gradient-to-r from-primary-700 to-primary-800 text-white rounded-br-none"
                             : "bg-white text-slate-800 border border-slate-200/80 rounded-bl-none shadow-sm"
@@ -400,7 +400,11 @@ export default function HelpButton() {
                             Customer Care
                           </span>
                         )}
-                        {m.message && <p className="whitespace-pre-wrap break-words">{m.message}</p>}
+                        {m.message && (
+                          <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-left">
+                            {m.message}
+                          </p>
+                        )}
                         {m.attachment && (
                           <div className="mt-2 overflow-hidden rounded-xl">
                             <a

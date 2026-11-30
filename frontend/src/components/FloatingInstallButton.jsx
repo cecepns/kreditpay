@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Download, Loader2, X } from "lucide-react";
-import logoImg from "@/assets/logo.png";
+import logoImg from "@/assets/logo-baru-icon.png";
 import PwaInstallGuideModal from "@/components/PwaInstallGuideModal";
 import usePwaInstall from "@/hooks/usePwaInstall";
 

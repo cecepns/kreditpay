@@ -1988,7 +1988,7 @@ app.get("/api/chat/unread", userOnly, wrap(async (req, res) => {
   ok(res, { unread: count });
 }));
 
-// Admin: Daftar percakapan pengguna
+// Admin: Daftar seluruh user terdaftar beserta info percakapan terakhir
 app.get("/api/admin/chat/conversations", adminOnly, wrap(async (req, res) => {
   const search = clean(req.query.search, 100);
   let query = `
@@ -2002,13 +2002,15 @@ app.get("/api/admin/chat/conversations", adminOnly, wrap(async (req, res) => {
       u.balance,
       u.paylater_limit,
       u.paylater_used,
+      u.created_at AS user_created_at,
       m.last_message,
+      m.last_attachment,
       m.last_message_at,
       m.last_sender_role,
       COALESCE(un.unread_count, 0) AS unread_count
     FROM users u
-    JOIN (
-      SELECT c1.user_id, c1.message AS last_message, c1.created_at AS last_message_at, c1.sender_role AS last_sender_role
+    LEFT JOIN (
+      SELECT c1.user_id, c1.message AS last_message, c1.attachment AS last_attachment, c1.created_at AS last_message_at, c1.sender_role AS last_sender_role
       FROM chat_messages c1
       JOIN (
         SELECT user_id, MAX(id) AS max_id FROM chat_messages GROUP BY user_id
@@ -2020,14 +2022,15 @@ app.get("/api/admin/chat/conversations", adminOnly, wrap(async (req, res) => {
       WHERE sender_role = 'user' AND is_read = 0
       GROUP BY user_id
     ) un ON u.id = un.user_id
+    WHERE u.role != 'admin'
   `;
   const params = [];
   if (search) {
-    query += " WHERE u.name LIKE ? OR u.username LIKE ? OR u.phone LIKE ? OR m.last_message LIKE ?";
+    query += " AND (u.name LIKE ? OR u.username LIKE ? OR u.phone LIKE ? OR u.email LIKE ? OR m.last_message LIKE ?)";
     const s = `%${search}%`;
-    params.push(s, s, s, s);
+    params.push(s, s, s, s, s);
   }
-  query += " ORDER BY m.last_message_at DESC";
+  query += " ORDER BY (COALESCE(un.unread_count, 0) > 0) DESC, (m.last_message_at IS NOT NULL) DESC, COALESCE(m.last_message_at, u.created_at) DESC";
   const [conversations] = await db.query(query, params);
   ok(res, conversations);
 }));

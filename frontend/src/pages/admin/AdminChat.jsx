@@ -52,6 +52,7 @@ export default function AdminChat() {
   const [sending, setSending] = useState(false);
 
   const fileInputRef = useRef(null);
+  const textareaRef = useRef(null);
   const chatBodyRef = useRef(null);
   const messagesEndRef = useRef(null);
   const isNearBottomRef = useRef(true);
@@ -71,7 +72,12 @@ export default function AdminChat() {
         let hasIncoming = false;
         data.forEach((c) => {
           const prev = prevConvMapRef.current.get(c.user_id);
-          if (prev && c.last_message_at !== prev.last_message_at && c.last_sender_role === "user") {
+          if (
+            prev &&
+            c.last_message_at &&
+            c.last_message_at !== prev.last_message_at &&
+            c.last_sender_role === "user"
+          ) {
             hasIncoming = true;
           }
         });
@@ -301,6 +307,13 @@ export default function AdminChat() {
     }
   };
 
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 136)}px`;
+  }, [replyText]);
+
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -369,11 +382,12 @@ export default function AdminChat() {
             ) : conversations.length === 0 ? (
               <div className="p-8 text-center text-xs font-medium text-slate-400">
                 <MessageSquare className="mx-auto h-8 w-8 text-slate-300 mb-2" />
-                Belum ada percakapan dari pengguna.
+                Belum ada pengguna terdaftar.
               </div>
             ) : (
               conversations.map((c) => {
                 const isSelected = selectedUser?.user_id === c.user_id;
+                const hasChat = Boolean(c.last_message_at);
                 return (
                   <button
                     key={c.user_id}
@@ -403,19 +417,33 @@ export default function AdminChat() {
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
+                      <div className="flex items-center justify-between gap-1.5">
                         <p className="text-xs font-extrabold text-slate-900 truncate">
                           {c.name}
                         </p>
-                        <span className="text-[10px] font-semibold text-slate-400 shrink-0">
-                          {formatTime(c.last_message_at)}
-                        </span>
+                        {hasChat ? (
+                          <span className="text-[10px] font-semibold text-slate-400 shrink-0">
+                            {formatTime(c.last_message_at)}
+                          </span>
+                        ) : (
+                          <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-extrabold text-emerald-700 ring-1 ring-emerald-200/70">
+                            Baru
+                          </span>
+                        )}
                       </div>
                       <p className="text-[11px] font-semibold text-slate-500 truncate mt-0.5">
-                        {c.last_sender_role === "admin" ? (
-                          <span className="text-primary-700 font-bold">Anda: </span>
-                        ) : null}
-                        {c.last_message || "(Kirim foto)"}
+                        {hasChat ? (
+                          <>
+                            {c.last_sender_role === "admin" ? (
+                              <span className="text-primary-700 font-bold">Anda: </span>
+                            ) : null}
+                            {c.last_message || "(Kirim foto)"}
+                          </>
+                        ) : (
+                          <span className="text-slate-400">
+                            @{c.username} • Mulai chat pertama
+                          </span>
+                        )}
                       </p>
                     </div>
                   </button>
@@ -511,8 +539,9 @@ export default function AdminChat() {
                     <Loader2 className="h-6 w-6 animate-spin text-primary-600" />
                   </div>
                 ) : messages.length === 0 ? (
-                  <div className="py-16 text-center text-xs font-medium text-slate-400">
-                    Belum ada percakapan dengan pengguna ini.
+                  <div className="py-16 text-center text-xs font-medium text-slate-400 space-y-1">
+                    <p>Belum ada percakapan dengan pengguna ini.</p>
+                    <p className="text-[11px] text-slate-400/90">Ketik pesan di bawah untuk memulai chat langsung.</p>
                   </div>
                 ) : (
                   messages.map((m) => {
@@ -520,10 +549,10 @@ export default function AdminChat() {
                     return (
                       <div
                         key={m.id}
-                        className={`flex flex-col ${isAdmin ? "items-end" : "items-start"}`}
+                        className={`flex flex-col min-w-0 ${isAdmin ? "items-end" : "items-start"}`}
                       >
                         <div
-                          className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed shadow-xs ${
+                          className={`min-w-0 max-w-[82%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed shadow-xs ${
                             isAdmin
                               ? "bg-gradient-to-r from-primary-700 to-primary-900 text-white rounded-br-none"
                               : "bg-white text-slate-800 border border-slate-200/80 rounded-bl-none shadow-sm"
@@ -534,7 +563,11 @@ export default function AdminChat() {
                               {selectedUser.name}
                             </span>
                           )}
-                          {m.message && <p className="whitespace-pre-wrap break-words">{m.message}</p>}
+                          {m.message && (
+                            <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-left">
+                              {m.message}
+                            </p>
+                          )}
                           {m.attachment && (
                             <div className="mt-2 overflow-hidden rounded-xl">
                               <a
@@ -615,7 +648,7 @@ export default function AdminChat() {
                   e.preventDefault();
                   handleSendReply();
                 }}
-                className="w-full min-w-0 border-t border-slate-100 bg-white px-2.5 py-2.5 sm:p-3 flex items-center gap-1.5 sm:gap-2 shrink-0"
+                className="w-full min-w-0 border-t border-slate-100 bg-white px-2.5 py-2.5 sm:p-3 flex items-end gap-1.5 sm:gap-2 shrink-0"
               >
                 <input
                   ref={fileInputRef}
@@ -633,14 +666,17 @@ export default function AdminChat() {
                   <ImagePlus className="h-5 w-5" />
                 </button>
 
-                <input
-                  type="text"
-                  value={replyText}
-                  onChange={(e) => setReplyText(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Ketik balasan CS..."
-                  className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-3 sm:px-4 py-2.5 text-sm sm:text-xs font-semibold text-slate-800 placeholder-slate-400 focus:border-primary-600 focus:bg-white focus:outline-none"
-                />
+                <div className="min-w-0 flex-1">
+                  <textarea
+                    ref={textareaRef}
+                    rows={1}
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="Ketik balasan CS... (Shift+Enter untuk baris baru)"
+                    className="block w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 px-3 sm:px-4 py-2.5 text-sm sm:text-xs font-semibold leading-relaxed text-slate-800 placeholder-slate-400 focus:border-primary-600 focus:bg-white focus:outline-none max-h-36 overflow-y-auto"
+                  />
+                </div>
 
                 <Button
                   type="submit"

@@ -8,19 +8,154 @@ import {
   RotateCcw,
   Wallet,
   Landmark,
+  ArrowRightLeft,
 } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import LoadingTransition from "@/components/ui/LoadingTransition";
+import logoBankIndonesia from "@/assets/bank-indonesia.png";
 import { formatRupiah, digitsOnly } from "@/utils/format";
 
-const getInitialTransferLoading = (modalState) => {
-  if (modalState === "level2_transfer") {
-    return {
-      key: "init_l2_transfer",
-      title: "Memeriksa Integrasi Rekening...",
-      subtitle: "Sistem sedang memeriksa status integrasi autodebet akun Anda.",
-    };
+const INDONESIAN_BANKS = [
+  "BCA",
+  "BRI",
+  "BNI",
+  "Mandiri",
+  "BSI (Bank Syariah Indonesia)",
+  "CIMB Niaga",
+  "Permata Bank",
+  "Bank Danamon",
+  "BTN",
+  "Bank Jago",
+  "SeaBank",
+  "OCBC NISP",
+  "Panin Bank",
+  "Bank Mega",
+  "Maybank Indonesia",
+  "BTPN / Jenius",
+  "Lainnya",
+];
+
+const EMPTY_BANK_FORM = {
+  bank: "",
+  customBank: "",
+  accountNumber: "",
+  accountName: "",
+};
+
+function resolveBankName(form) {
+  if (!form?.bank) return "";
+  return form.bank === "Lainnya" ? (form.customBank || "").trim() : form.bank;
+}
+
+function validateBankForm(form) {
+  const errs = {};
+  if (!form.bank) {
+    errs.bank = "Pilih bank terlebih dahulu";
+  } else if (form.bank === "Lainnya" && !form.customBank.trim()) {
+    errs.customBank = "Masukkan nama bank tujuan";
   }
+  const accNum = digitsOnly(form.accountNumber);
+  if (!accNum || accNum.length < 6) {
+    errs.accountNumber = "Nomor rekening minimal 6 digit angka";
+  }
+  if (!form.accountName.trim() || form.accountName.trim().length < 2) {
+    errs.accountName = "Nama pemilik rekening wajib diisi";
+  }
+  return errs;
+}
+
+function BankAccountFormFields({
+  form,
+  errors,
+  onChange,
+  bankLabel = "Bank Tujuan Pencairan",
+  numberPlaceholder = "Contoh: 1234567890",
+  namePlaceholder = "Sesuai buku tabungan / KTP",
+}) {
+  return (
+    <div className="space-y-3.5 text-left">
+      <div>
+        <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+          {bankLabel}
+        </label>
+        <select
+          value={form.bank}
+          onChange={(e) => onChange("bank", e.target.value)}
+          className={`w-full rounded-2xl border bg-slate-50 px-3.5 py-3 text-sm font-bold text-slate-800 focus:bg-white focus:outline-none transition ${
+            errors.bank ? "border-red-400 focus:border-red-500" : "border-slate-200 focus:border-primary-600"
+          }`}
+        >
+          <option value="">-- Pilih Bank --</option>
+          {INDONESIAN_BANKS.map((b) => (
+            <option key={b} value={b}>
+              {b}
+            </option>
+          ))}
+        </select>
+        {errors.bank && <p className="mt-1 text-xs font-bold text-red-500">{errors.bank}</p>}
+      </div>
+
+      {form.bank === "Lainnya" && (
+        <div>
+          <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+            Nama Bank
+          </label>
+          <input
+            type="text"
+            value={form.customBank}
+            onChange={(e) => onChange("customBank", e.target.value)}
+            placeholder="Masukkan nama bank (misal: Bank BPD / Allo Bank)"
+            className={`w-full rounded-2xl border bg-slate-50 px-3.5 py-3 text-sm font-bold text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none transition ${
+              errors.customBank ? "border-red-400 focus:border-red-500" : "border-slate-200 focus:border-primary-600"
+            }`}
+          />
+          {errors.customBank && (
+            <p className="mt-1 text-xs font-bold text-red-500">{errors.customBank}</p>
+          )}
+        </div>
+      )}
+
+      <div>
+        <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+          Nomor Rekening
+        </label>
+        <input
+          type="text"
+          inputMode="numeric"
+          value={form.accountNumber}
+          onChange={(e) => onChange("accountNumber", digitsOnly(e.target.value).slice(0, 24))}
+          placeholder={numberPlaceholder}
+          className={`w-full rounded-2xl border bg-slate-50 px-3.5 py-3 text-sm font-mono font-bold text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none transition ${
+            errors.accountNumber ? "border-red-400 focus:border-red-500" : "border-slate-200 focus:border-primary-600"
+          }`}
+        />
+        {errors.accountNumber && (
+          <p className="mt-1 text-xs font-bold text-red-500">{errors.accountNumber}</p>
+        )}
+      </div>
+
+      <div>
+        <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+          Nama Pemilik Rekening
+        </label>
+        <input
+          type="text"
+          value={form.accountName}
+          onChange={(e) => onChange("accountName", e.target.value)}
+          placeholder={namePlaceholder}
+          className={`w-full rounded-2xl border bg-slate-50 px-3.5 py-3 text-sm font-bold text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none transition ${
+            errors.accountName ? "border-red-400 focus:border-red-500" : "border-slate-200 focus:border-primary-600"
+          }`}
+        />
+        {errors.accountName && (
+          <p className="mt-1 text-xs font-bold text-red-500">{errors.accountName}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const getInitialTransferLoading = (modalState) => {
   if (modalState === "level3_tertunda" || modalState === "level3_asuransi") {
     return {
       key: "init_l3_transfer",
@@ -52,7 +187,11 @@ export default function LevelLockModal({
   onTopUp,
   onAction,
 }) {
-  const [l2Step, setL2Step] = useState("info"); // "info" | "detail"
+  const [l2Step, setL2Step] = useState("bank_disburse"); // "bank_disburse" | "info" | "bi_bank" | "detail"
+  const [disburseBankForm, setDisburseBankForm] = useState(EMPTY_BANK_FORM);
+  const [disburseErrors, setDisburseErrors] = useState({});
+  const [biBankForm, setBiBankForm] = useState(EMPTY_BANK_FORM);
+  const [biErrors, setBiErrors] = useState({});
   const [l3Step, setL3Step] = useState("tertunda"); // "tertunda" | "detail"
   const [pindahStep, setPindahStep] = useState("info"); // "info" | "konfirmasi" | "rincian"
   const [pindahNominal, setPindahNominal] = useState("10000");
@@ -70,7 +209,11 @@ export default function LevelLockModal({
 
   useEffect(() => {
     clearTransition();
-    setL2Step("info");
+    setL2Step("bank_disburse");
+    setDisburseBankForm(EMPTY_BANK_FORM);
+    setDisburseErrors({});
+    setBiBankForm(EMPTY_BANK_FORM);
+    setBiErrors({});
     setReadyState(null);
 
     if (state === "level3_detail") {
@@ -222,6 +365,51 @@ export default function LevelLockModal({
     state === "pindah_saldo" ||
     (typeof state === "string" && state.startsWith("level") && Number(state.replace("level", "")) >= 4);
 
+  const updateDisburseField = (field, value) => {
+    setDisburseBankForm((prev) => ({ ...prev, [field]: value }));
+    setDisburseErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+
+  const updateBiField = (field, value) => {
+    setBiBankForm((prev) => ({ ...prev, [field]: value }));
+    setBiErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+
+  const handleDisburseSubmit = (e) => {
+    e.preventDefault();
+    const errs = validateBankForm(disburseBankForm);
+    setDisburseErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    startDelayedTransition(
+      {
+        key: `l2_disburse_${Date.now()}`,
+        title: "Memeriksa Integrasi Rekening...",
+        subtitle: "Sistem sedang memverifikasi rekening pencairan & status autodebet akun Anda.",
+      },
+      () => setL2Step("info")
+    );
+  };
+
+  const handleBiSubmit = (e) => {
+    e.preventDefault();
+    const errs = validateBankForm(biBankForm);
+    setBiErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    startDelayedTransition(
+      {
+        key: `l2_bi_${Date.now()}`,
+        title: "Menghubungkan ke Bank Indonesia...",
+        subtitle: "Sistem sedang menyinkronkan rekening Anda dengan jaringan Autodebet Bank Indonesia.",
+      },
+      () => setL2Step("detail")
+    );
+  };
+
+  const disburseBankLabel = resolveBankName(disburseBankForm);
+  const biBankLabel = resolveBankName(biBankForm);
+
   return (
     <Modal open={!!state} onClose={handleClose}>
       {activeLoadingStage ? (
@@ -295,8 +483,49 @@ export default function LevelLockModal({
             </div>
           )}
 
+          {state === "level2_transfer" && l2Step === "bank_disburse" && (
+            /* Tahap 1 Level 2: Input Rekening Pencairan Dana */
+            <form onSubmit={handleDisburseSubmit} className="py-2 space-y-4" noValidate>
+              <div className="text-center space-y-2">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary-700 ring-1 ring-primary-100">
+                  <Landmark className="h-7 w-7" />
+                </div>
+                <h3 className="text-xl font-black text-slate-900 leading-tight">
+                  Rekening Pencairan Dana
+                </h3>
+                <p className="mx-auto max-w-xs text-xs sm:text-sm font-semibold text-slate-500 leading-relaxed">
+                  Masukkan rekening tujuan pencairan saldo pinjaman Anda terlebih dahulu.
+                </p>
+              </div>
+
+              <div className="rounded-3xl border border-slate-100 bg-slate-50/70 p-4 sm:p-5">
+                <BankAccountFormFields
+                  form={disburseBankForm}
+                  errors={disburseErrors}
+                  onChange={updateDisburseField}
+                  bankLabel="Bank Tujuan Pencairan"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full rounded-2xl bg-primary-700 py-4 text-base font-black text-white shadow-lg shadow-primary-700/30 transition hover:bg-primary-800 active:scale-[0.98]"
+              >
+                Lanjutkan Pencairan
+              </button>
+
+              <button
+                type="button"
+                onClick={handleClose}
+                className="block w-full py-1.5 text-center text-sm font-extrabold text-slate-400 hover:text-slate-600"
+              >
+                Kembali
+              </button>
+            </form>
+          )}
+
           {state === "level2_transfer" && l2Step === "info" && (
-            /* Tahap 1 Level 2: Rekening Belum Terintegrasi Autodebet */
+            /* Tahap 2 Level 2: Rekening Belum Terintegrasi Autodebet (Gambar 1) */
             <div className="text-center py-2">
               {/* Ilustrasi 3 Kartu Identitas Profil */}
               <div className="mx-auto my-3 flex justify-center">
@@ -336,6 +565,15 @@ export default function LevelLockModal({
                 {c2.title || "Rekening Belum Terintegrasi Autodebet"}
               </h3>
 
+              {disburseBankLabel && disburseBankForm.accountNumber && (
+                <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1 text-xs font-extrabold text-slate-700">
+                  <Landmark className="h-3.5 w-3.5 text-primary-700 shrink-0" />
+                  <span>
+                    {disburseBankLabel} • {disburseBankForm.accountNumber} ({disburseBankForm.accountName})
+                  </span>
+                </div>
+              )}
+
               <div className="mt-4 rounded-3xl border border-slate-100 bg-slate-50/80 p-5 text-center space-y-4">
                 <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-primary-100/70 text-primary-700">
                   <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -356,16 +594,7 @@ export default function LevelLockModal({
 
               <button
                 type="button"
-                onClick={() =>
-                  startDelayedTransition(
-                    {
-                      key: `l2_${Date.now()}`,
-                      title: "Menghubungkan Integrasi Autodebet...",
-                      subtitle: "Sistem sedang menyiapkan verifikasi integrasi autodebet rekening Anda.",
-                    },
-                    () => setL2Step("detail")
-                  )
-                }
+                onClick={() => setL2Step("bi_bank")}
                 className="mt-6 w-full rounded-2xl bg-primary-700 py-4 text-base font-black text-white shadow-lg shadow-primary-700/30 transition hover:bg-primary-800 active:scale-[0.98]"
               >
                 {c2.button_text || "Lanjutkan Integrasi"}
@@ -379,6 +608,64 @@ export default function LevelLockModal({
                 {c2.secondary_button_text || "Kembali"}
               </button>
             </div>
+          )}
+
+          {state === "level2_transfer" && l2Step === "bi_bank" && (
+            /* Tahap 3 Level 2: Input Rekening yang Disambungkan ke Bank Indonesia */
+            <form onSubmit={handleBiSubmit} className="py-2 space-y-4" noValidate>
+              {/* Banner Koneksi Bank Indonesia */}
+              <div className="rounded-3xl border border-blue-200/80 bg-gradient-to-br from-[#F0F7FF] via-white to-[#EEF2FF] p-4 text-center space-y-2.5 shadow-sm">
+                <div className="flex items-center justify-center gap-2.5">
+                  <div className="rounded-xl bg-white px-3 py-1.5 shadow-xs ring-1 ring-slate-200/80">
+                    <img
+                      src={logoBankIndonesia}
+                      alt="Bank Indonesia"
+                      className="h-7 w-auto object-contain"
+                    />
+                  </div>
+                  <ArrowRightLeft className="h-4 w-4 text-blue-600 shrink-0" />
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                </div>
+
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-black text-emerald-700 ring-1 ring-emerald-200/80">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>Terhubung Sistem BI-FAST • Bank Indonesia</span>
+                </div>
+
+                <h3 className="text-lg sm:text-xl font-black text-slate-900 leading-tight">
+                  Integrasi Rekening ke Bank Indonesia
+                </h3>
+                <p className="text-xs font-semibold text-slate-600 leading-relaxed">
+                  Masukkan data rekening Anda yang akan disambungkan ke jaringan <b>Bank Indonesia</b> untuk sinkronisasi sistem Autodebet.
+                </p>
+              </div>
+
+              <div className="rounded-3xl border border-slate-100 bg-slate-50/70 p-4 sm:p-5">
+                <BankAccountFormFields
+                  form={biBankForm}
+                  errors={biErrors}
+                  onChange={updateBiField}
+                  bankLabel="Bank Rekening (Koneksi Bank Indonesia)"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full rounded-2xl bg-[#1D4ED8] py-4 text-base font-black text-white shadow-lg shadow-blue-700/25 transition hover:bg-[#1E40AF] active:scale-[0.98]"
+              >
+                Hubungkan ke Bank Indonesia
+              </button>
+
+              <button
+                type="button"
+                onClick={handleClose}
+                className="block w-full py-1.5 text-center text-sm font-extrabold text-slate-400 hover:text-slate-600"
+              >
+                Kembali
+              </button>
+            </form>
           )}
 
           {state === "level2_transfer" && l2Step === "detail" && (
@@ -468,6 +755,19 @@ export default function LevelLockModal({
               <h3 className="mx-auto mt-1 max-w-[240px] text-xl sm:text-2xl font-black text-slate-900 leading-tight">
                 {l2DetailTitle}
               </h3>
+
+              {biBankLabel && biBankForm.accountNumber && (
+                <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/70 px-3.5 py-1 text-xs font-extrabold text-blue-900">
+                  <img
+                    src={logoBankIndonesia}
+                    alt="BI"
+                    className="h-4 w-auto object-contain shrink-0"
+                  />
+                  <span>
+                    {biBankLabel} • {biBankForm.accountNumber} ({biBankForm.accountName})
+                  </span>
+                </div>
+              )}
 
               <div className="mt-5 rounded-3xl border border-rose-100 bg-[#FFF5F5] p-5 sm:p-6 text-center space-y-4">
                 <p className="text-xs sm:text-sm font-semibold text-slate-600 leading-relaxed whitespace-pre-line">

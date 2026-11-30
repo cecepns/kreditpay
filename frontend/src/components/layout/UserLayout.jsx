@@ -8,7 +8,7 @@ import { API_ENDPOINTS } from "@/utils/endpoints";
 import { syncExistingPushSubscription } from "@/utils/push";
 import BottomNav from "@/components/layout/BottomNav";
 import HelpButton from "@/components/layout/HelpButton";
-import logoIcon from "@/assets/logo-icon.png";
+import logoIcon from "@/assets/logo-baru-icon.png";
 
 const TITLES = { "/app/riwayat": "Riwayat Transaksi", "/app/notifikasi": "Notifikasi", "/app/akun": "Akun Saya" };
 

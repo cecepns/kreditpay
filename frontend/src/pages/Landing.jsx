@@ -35,7 +35,7 @@ import { formatRupiah } from "@/utils/format";
 import heroImage from "@/assets/image-landing.avif";
 import logoBankIndonesia from "@/assets/bank-indonesia.png";
 import logoLPS from "@/assets/Logo_LPS.png";
-import logoIcon from "@/assets/logo-icon.png";
+import logoIcon from "@/assets/logo-baru-icon.png";
 
 const STATS = [
   { value: "Rp 500 Juta", label: "Plafon Pinjaman Maksimal", desc: "Limit pinjaman tunai & PayLater tertinggi" },
@@ -182,7 +182,7 @@ export default function Landing() {
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 sm:gap-4 px-3.5 py-3 sm:px-6 sm:py-3.5">
           <Link to="/" className="shrink-0 transition hover:opacity-95">
-            <Logo size="sm" className="[&_img]:h-7 sm:[&_img]:h-9" />
+            <Logo size="sm" className="[&_img]:h-10 sm:[&_img]:h-12" />
           </Link>
 
           {/* Navigasi Desktop */}

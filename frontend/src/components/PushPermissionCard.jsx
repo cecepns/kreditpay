@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Bell, BellOff, BellRing, Send, Share, Smartphone, X } from "lucide-react";
+import { Bell, BellRing, Send, Share, Smartphone, X } from "lucide-react";
 import Button from "@/components/ui/Button";
 import {
   getPushStatus,
   sendTestPush,
   subscribeUserPush,
-  unsubscribeUserPush,
 } from "@/utils/push";
 
 const DISMISS_KEY = "fk_push_banner_dismissed";
@@ -44,19 +43,6 @@ export default function PushPermissionCard({ variant = "settings" }) {
     } catch (err) {
       toast.error(err.message || "Gagal mengaktifkan push notification");
       await refreshStatus();
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleUnsubscribe = async () => {
-    setBusy(true);
-    try {
-      await unsubscribeUserPush();
-      toast.success("Push notification di perangkat ini dinonaktifkan");
-      await refreshStatus();
-    } catch (err) {
-      toast.error(err.message || "Gagal menonaktifkan push notification");
     } finally {
       setBusy(false);
     }
@@ -207,28 +193,16 @@ export default function PushPermissionCard({ variant = "settings" }) {
       {status.supported && !status.iosNeedsInstall && status.permission !== "denied" && (
         <div className="flex flex-wrap items-center gap-2">
           {status.active ? (
-            <>
-              <Button
-                type="button"
-                variant="soft"
-                icon={Send}
-                loading={testing}
-                onClick={handleTest}
-                className="flex-1 py-2.5 text-xs"
-              >
-                Tes Kirim Notif
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                icon={BellOff}
-                loading={busy}
-                onClick={handleUnsubscribe}
-                className="py-2.5 text-xs text-red-600 hover:bg-red-50"
-              >
-                Nonaktifkan
-              </Button>
-            </>
+            <Button
+              type="button"
+              variant="soft"
+              icon={Send}
+              loading={testing}
+              onClick={handleTest}
+              className="w-full py-2.5 text-xs"
+            >
+              Tes Kirim Notif
+            </Button>
           ) : (
             <Button
               type="button"

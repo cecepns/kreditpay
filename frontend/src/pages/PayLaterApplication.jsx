@@ -802,6 +802,9 @@ export default function PayLaterApplication() {
     if (!formData.birth_date) {
       return toast.error("Tanggal lahir harus diisi");
     }
+    if (!formData.mother_name.trim()) {
+      return toast.error("Nama ibu kandung harus diisi");
+    }
     if (!formData.ktp_address.trim()) {
       return toast.error("Alamat sesuai KTP harus diisi");
     }
@@ -1961,6 +1964,17 @@ export default function PayLaterApplication() {
                     required
                   />
                 </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Nama Ibu Kandung</label>
+                <input
+                  type="text"
+                  value={formData.mother_name}
+                  onChange={(e) => setFormData((f) => ({ ...f, mother_name: e.target.value }))}
+                  placeholder="Nama lengkap ibu kandung"
+                  className="w-full rounded-2xl border border-slate-100 bg-[#F8FAFC] p-3.5 text-sm font-semibold text-slate-800 focus:border-primary-500 focus:bg-white focus:outline-none"
+                  required
+                />
               </div>
             </section>
 
