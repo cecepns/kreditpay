@@ -331,194 +331,173 @@ export default function TopUpModal({ open, onClose, onDone, initialAmount = "" }
       )}
 
       {step === "confirm" && (
-        /* STEP 2: KONFIRMASI TOP UP (Sesuai Gambar Screenshot) */
+        /* STEP 2: KONFIRMASI TOP UP (Gaya Kartu Virtual Account Modern) */
         <div className="space-y-4">
-          <h2 className="text-center text-xl font-extrabold text-slate-900">
-            Konfirmasi Top Up
-          </h2>
+          {/* Header Status & No Transaksi */}
+          <div className="text-center space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-black text-amber-700 ring-1 ring-amber-200/80">
+              <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+              <span>Menunggu Pembayaran</span>
+            </span>
+            <h2 className="text-xl font-black text-slate-900">Konfirmasi Top Up</h2>
+            <button
+              type="button"
+              onClick={() => handleCopy(reference, "No Transaksi")}
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 hover:bg-slate-200 transition"
+              title="Salin No Transaksi"
+            >
+              <span>No. Transaksi: <b className="text-slate-900">{reference}</b></span>
+              <Copy className="h-3 w-3 text-slate-400" />
+            </button>
+          </div>
 
-          {/* Ilustrasi Laptop Workspace atau Gambar QRIS */}
+          {/* Hero Card: Kartu Virtual Account / QRIS Modern */}
           {paymentMethod === "qris" && qrisImage ? (
-            <div className="rounded-3xl border border-slate-200 bg-white p-4 text-center shadow-sm space-y-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-3 py-1 text-xs font-black text-primary-700">
-                <QrCode className="h-3.5 w-3.5" />
-                <span>{qrisLabel}</span>
-              </span>
-              <div className="flex justify-center">
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#3B2676] via-primary-800 to-indigo-950 p-4 text-white shadow-xl shadow-primary-900/20 space-y-3">
+              <div className="pointer-events-none absolute -top-12 -right-12 h-32 w-32 rounded-full bg-white/10 blur-xl" />
+              <div className="relative flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-black backdrop-blur-xs">
+                  <QrCode className="h-3.5 w-3.5" />
+                  <span>{qrisLabel}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopy(
+                      user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-"),
+                      "ID Akun"
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-extrabold hover:bg-white/25 transition"
+                >
+                  <span>ID: {user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-")}</span>
+                  <Copy className="h-3 w-3" />
+                </button>
+              </div>
+
+              <div className="relative rounded-2xl bg-white p-3 text-center shadow-inner">
                 <img
                   src={fileUrl(qrisImage)}
                   alt={qrisLabel}
-                  className="max-h-60 w-auto rounded-2xl border border-slate-100 object-contain"
+                  className="max-h-56 w-auto mx-auto rounded-xl object-contain"
                 />
+                <p className="mt-2 text-[11px] font-bold text-slate-500">
+                  Scan QRIS di atas melalui M-Banking atau E-Wallet sesuai Total Bayar
+                </p>
               </div>
-              <p className="text-[11px] font-semibold text-slate-500">
-                Scan kode QRIS di atas melalui aplikasi M-Banking atau E-Wallet Anda sesuai Total Bayar.
-              </p>
             </div>
           ) : (
-            <div className="my-2 flex justify-center">
-              <svg
-                className="h-28 w-44"
-                viewBox="0 0 200 120"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                aria-hidden="true"
-              >
-                <ellipse cx="100" cy="100" rx="80" ry="12" fill="#EEF2F6" />
-                <rect x="52" y="58" width="16" height="24" rx="4" fill="#7C3AED" />
-                <rect x="54" y="62" width="12" height="16" rx="2" fill="#C4B5FD" />
-                <path d="M72 82L108 102L152 78L116 58L72 82Z" fill="#312E81" />
-                <path d="M72 82L108 102L112 100L76 80L72 82Z" fill="#1E1B4B" />
-                <path d="M84 79L110 93L140 76L116 64L84 79Z" fill="#4338CA" />
-                <rect
-                  x="98"
-                  y="76"
-                  width="18"
-                  height="8"
-                  rx="1"
-                  transform="skewX(-25) rotate(15)"
-                  fill="#818CF8"
-                  opacity="0.9"
-                />
-                <path d="M116 58L148 20L158 25L126 63L116 58Z" fill="#1E1B4B" />
-                <path d="M118 56L146 22L176 38L148 72L118 56Z" fill="#4F46E5" />
-                <path d="M122 54L146 25L172 39L148 68L122 54Z" fill="url(#topupScreenGrad)" />
-                <line x1="130" y1="48" x2="152" y2="38" stroke="#DDD6FE" strokeWidth="2.5" strokeLinecap="round" />
-                <line x1="133" y1="54" x2="162" y2="44" stroke="#C4B5FD" strokeWidth="2.5" strokeLinecap="round" />
-                <line x1="136" y1="60" x2="156" y2="52" stroke="#A78BFA" strokeWidth="2.5" strokeLinecap="round" />
-                <defs>
-                  <linearGradient id="topupScreenGrad" x1="122" y1="25" x2="172" y2="68" gradientUnits="userSpaceOnUse">
-                    <stop stopColor="#6366F1" />
-                    <stop offset="1" stopColor="#9333EA" />
-                  </linearGradient>
-                </defs>
-              </svg>
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#3B2676] via-primary-800 to-indigo-950 p-5 text-white shadow-xl shadow-primary-900/25 space-y-4">
+              <div className="pointer-events-none absolute -top-16 -right-14 h-40 w-40 rounded-full bg-white/10 blur-xl" />
+              <div className="pointer-events-none absolute -bottom-16 -left-14 h-36 w-36 rounded-full bg-indigo-400/15 blur-xl" />
+
+              {/* Baris Atas: Nama Bank + Tag */}
+              <div className="relative flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/15 backdrop-blur-xs ring-1 ring-white/20">
+                    <Landmark className="h-5 w-5 text-white" />
+                  </span>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-white/65">
+                      Bank Tujuan
+                    </p>
+                    <p className="text-base font-black tracking-wide uppercase">
+                      {selectedBank?.bank_name}
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white/90">
+                  Transfer Bank
+                </span>
+              </div>
+
+              {/* Nomor Rekening Besar + Tombol Salin */}
+              <div className="relative rounded-2xl bg-white/10 p-3.5 backdrop-blur-xs ring-1 ring-white/15 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/70">
+                    Nomor Rekening Tujuan
+                  </p>
+                  <p className="mt-0.5 font-mono text-lg sm:text-xl font-black tracking-wider truncate">
+                    {selectedBank?.account_number}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(selectedBank?.account_number, "No Rekening")}
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-black text-primary-800 shadow-sm hover:bg-slate-100 active:scale-95 transition"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Salin</span>
+                </button>
+              </div>
+
+              {/* Baris Bawah: ID Akun */}
+              <div className="relative flex items-center justify-between border-t border-white/15 pt-3 text-xs">
+                <span className="font-bold text-white/70">ID Akun</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopy(
+                      user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-"),
+                      "ID Akun"
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 font-black text-white hover:text-emerald-300 transition"
+                >
+                  <span>{user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-")}</span>
+                  <Copy className="h-3.5 w-3.5 text-white/75" />
+                </button>
+              </div>
             </div>
           )}
 
-          {/* Card Rincian Top Up */}
-          <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 space-y-3">
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-semibold text-slate-400">No Transaksi</span>
-              <button
-                type="button"
-                onClick={() => handleCopy(reference, "No Transaksi")}
-                className="group flex items-center gap-1.5 font-extrabold text-slate-800 hover:text-primary-700"
-              >
-                <span>{reference}</span>
-                <Copy className="h-3.5 w-3.5 text-slate-400 group-hover:text-primary-600" />
-              </button>
-            </div>
-
-            {paymentMethod === "qris" ? (
-              <>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-slate-400">Metode Pembayaran</span>
-                  <span className="font-extrabold text-slate-800">QRIS ({qrisLabel})</span>
-                </div>
-
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-slate-400">ID Akun</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleCopy(
-                        user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-"),
-                        "ID Akun"
-                      )
-                    }
-                    className="group flex items-center gap-1.5 font-extrabold text-slate-800 hover:text-primary-700"
-                  >
-                    <span>{user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-")}</span>
-                    <Copy className="h-3.5 w-3.5 text-slate-400 group-hover:text-primary-600" />
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-slate-400">Bank Tujuan</span>
-                  <span className="font-extrabold text-slate-800">{selectedBank?.bank_name}</span>
-                </div>
-
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-slate-400">No Rekening</span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(selectedBank?.account_number, "No Rekening")}
-                    className="group flex items-center gap-1.5 font-extrabold text-slate-800 hover:text-primary-700"
-                  >
-                    <span>{selectedBank?.account_number}</span>
-                    <Copy className="h-3.5 w-3.5 text-slate-400 group-hover:text-primary-600" />
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-slate-400">ID Akun</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleCopy(
-                        user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-"),
-                        "ID Akun"
-                      )
-                    }
-                    className="group flex items-center gap-1.5 font-extrabold text-slate-800 hover:text-primary-700"
-                  >
-                    <span>{user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-")}</span>
-                    <Copy className="h-3.5 w-3.5 text-slate-400 group-hover:text-primary-600" />
-                  </button>
-                </div>
-              </>
-            )}
-
-            <hr className="my-2 border-slate-200/80" />
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-semibold text-slate-500">Total Bayar</span>
+          {/* Kartu Highlight Total Pembayaran */}
+          <div className="rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50/80 via-white to-teal-50/70 p-4 shadow-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500">
+                  Total Bayar
+                </p>
+                {uniqueCode > 0 && (
+                  <p className="text-[11px] font-bold text-emerald-700 mt-0.5">
+                    Termasuk kode unik ({uniqueCode})
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-lg sm:text-xl font-black text-slate-900">
+                  {totalMainPart}
+                  {totalUniqueDigits && (
+                    <span className="ml-0.5 inline-block rounded-lg bg-emerald-100 px-1.5 py-0.5 text-emerald-700 ring-1 ring-emerald-300">
+                      {totalUniqueDigits}
+                    </span>
+                  )}
+                </span>
                 <button
                   type="button"
                   onClick={() => handleCopy(totalAmount, "Total Bayar")}
-                  className="group flex items-center gap-1.5 text-xl font-black text-primary-700"
-                  title="Salin Total Bayar"
+                  className="shrink-0 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-black text-white shadow-xs hover:bg-emerald-700 active:scale-95 transition"
                 >
-                  <span>
-                    {totalMainPart}
-                    {totalUniqueDigits && (
-                      <span className="ml-0.5 inline-block rounded-lg bg-emerald-100 px-1.5 py-0.5 text-emerald-700 ring-1 ring-emerald-300">
-                        {totalUniqueDigits}
-                      </span>
-                    )}
-                  </span>
-                  <Copy className="h-3.5 w-3.5 text-slate-400 group-hover:text-primary-600" />
+                  Salin
                 </button>
               </div>
-              {uniqueCode > 0 && (
-                <p className="text-right text-[11px] font-bold text-slate-400">
-                  Termasuk kode unik 3 digit ({uniqueCode})
-                </p>
-              )}
             </div>
           </div>
 
-          {/* Kotak Peringatan Warna Merah / Pink */}
-          <div className="rounded-2xl border border-red-100 bg-red-50/80 p-4 text-center">
-            <div className="mb-2 flex justify-center">
-              <TriangleAlert className="h-7 w-7 text-red-500" />
-            </div>
-            <p className="text-xs font-bold leading-relaxed text-red-600">
-              Pastikan sebelum transfer, Nama Rekening sudah sesuai dengan Nomor ID Akun
-              aplikasi Anda di bagian menu akun.
+          {/* Kotak Peringatan Ringkas */}
+          <div className="flex items-start gap-2.5 rounded-2xl border border-rose-200/80 bg-rose-50/80 px-4 py-3 text-left">
+            <TriangleAlert className="h-5 w-5 shrink-0 text-rose-500 mt-0.5" />
+            <p className="text-xs font-bold leading-relaxed text-rose-700">
+              Pastikan sebelum transfer, Nama rekening tujuan sudah sesuai dengan nomor ID Akun Anda di bagian menu akun
             </p>
           </div>
 
           {/* Tombol Aksi: Lanjutkan (Menuju Step Upload Bukti) */}
-          <div className="pt-3">
+          <div className="pt-1">
             <button
               type="button"
               onClick={() => setStep("upload")}
-              className="w-full rounded-2xl bg-[#00c9a7] py-3.5 text-center font-extrabold text-white shadow-lg shadow-[#00c9a7]/30 transition hover:bg-[#00b596]"
+              className="w-full rounded-2xl bg-gradient-to-r from-[#00c9a7] to-[#00b596] py-3.5 text-center text-base font-black text-white shadow-lg shadow-[#00c9a7]/30 transition hover:brightness-105 active:scale-[0.99]"
             >
               Lanjutkan
             </button>
