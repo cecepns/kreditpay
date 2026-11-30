@@ -96,6 +96,10 @@ export default function PayLaterApplication() {
     letter_signer: "Tim Operasional",
     letter_important_notes:
       "Jaga kerahasiaan akun dan data pribadi Anda. {company_name} tidak meminta PIN, OTP, atau password kepada siapapun melalui media lainnya.",
+    paylater_approved_badge: "VERIFIED",
+    paylater_approved_title: "Pinjaman Anda Telah Disetujui!",
+    paylater_approved_message:
+      "Pengajuan pinjaman Anda telah berhasil disetujui & limit PayLater aktif. Anda kini dapat menggunakan limit untuk berbagai layanan di aplikasi.",
   });
 
   const formatLetterNumber = (appId, dateStr, prefix = "KP/APP") => {
@@ -995,15 +999,18 @@ export default function PayLaterApplication() {
                         <Check className="h-3.5 w-3.5 stroke-[3]" />
                       </div>
                       <span className="text-xs font-black tracking-wider text-slate-900 uppercase">
-                        VERIFIED
+                        {letterTemplate.paylater_approved_badge || "VERIFIED"}
                       </span>
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <h3 className="text-sm font-black text-slate-900">Pinjaman Anda Telah Disetujui!</h3>
-                    <p className="text-xs text-slate-600 max-w-xs mx-auto leading-relaxed">
-                      Pengajuan pinjaman Anda telah berhasil disetujui &amp; limit PayLater aktif. Anda kini dapat menggunakan limit untuk berbagai layanan di aplikasi.
+                    <h3 className="text-sm font-black text-slate-900">
+                      {letterTemplate.paylater_approved_title || "Pinjaman Anda Telah Disetujui!"}
+                    </h3>
+                    <p className="text-xs text-slate-600 max-w-xs mx-auto leading-relaxed whitespace-pre-line">
+                      {letterTemplate.paylater_approved_message ||
+                        "Pengajuan pinjaman Anda telah berhasil disetujui & limit PayLater aktif. Anda kini dapat menggunakan limit untuk berbagai layanan di aplikasi."}
                     </p>
                   </div>
 

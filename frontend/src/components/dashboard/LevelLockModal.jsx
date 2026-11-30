@@ -155,29 +155,6 @@ function BankAccountFormFields({
   );
 }
 
-const getInitialTransferLoading = (modalState) => {
-  if (modalState === "level3_tertunda" || modalState === "level3_asuransi") {
-    return {
-      key: "init_l3_transfer",
-      title: "Memproses Permintaan Transfer...",
-      subtitle: "Sistem sedang melakukan verifikasi keamanan pencairan dana Anda.",
-    };
-  }
-  if (
-    modalState === "pindah_saldo" ||
-    (typeof modalState === "string" &&
-      modalState.startsWith("level") &&
-      Number(modalState.replace("level", "")) >= 4)
-  ) {
-    return {
-      key: "init_l4_transfer",
-      title: "Memproses Transfer Saldo...",
-      subtitle: "Sistem sedang memeriksa status pemindahan limit Pinjaman Anda.",
-    };
-  }
-  return null;
-};
-
 export default function LevelLockModal({
   state,
   activeLevel = 4,
@@ -192,10 +169,9 @@ export default function LevelLockModal({
   const [disburseErrors, setDisburseErrors] = useState({});
   const [biBankForm, setBiBankForm] = useState(EMPTY_BANK_FORM);
   const [biErrors, setBiErrors] = useState({});
-  const [l3Step, setL3Step] = useState("tertunda"); // "tertunda" | "detail"
-  const [pindahStep, setPindahStep] = useState("info"); // "info" | "konfirmasi" | "rincian"
+  const [l3Step, setL3Step] = useState("bank_disburse"); // "bank_disburse" | "tertunda" | "detail"
+  const [pindahStep, setPindahStep] = useState("bank_disburse"); // "bank_disburse" | "info" | "konfirmasi" | "rincian"
   const [pindahNominal, setPindahNominal] = useState("10000");
-  const [readyState, setReadyState] = useState(null);
   const [loadingStage, setLoadingStage] = useState(null);
   const transitionTimerRef = useRef(null);
 
@@ -214,28 +190,19 @@ export default function LevelLockModal({
     setDisburseErrors({});
     setBiBankForm(EMPTY_BANK_FORM);
     setBiErrors({});
-    setReadyState(null);
 
     if (state === "level3_detail") {
       setL3Step("detail");
     } else {
-      setL3Step("tertunda");
+      setL3Step("bank_disburse");
     }
 
     if (
       state === "pindah_saldo" ||
       (typeof state === "string" && state.startsWith("level") && Number(state.replace("level", "")) >= 4)
     ) {
-      setPindahStep("info");
+      setPindahStep("bank_disburse");
       setPindahNominal("10000");
-    }
-
-    const initialConfig = getInitialTransferLoading(state);
-    if (initialConfig) {
-      transitionTimerRef.current = setTimeout(() => {
-        transitionTimerRef.current = null;
-        setReadyState(state);
-      }, 5000);
     }
 
     return () => {
@@ -258,15 +225,12 @@ export default function LevelLockModal({
 
   const handleClose = () => {
     clearTransition();
-    setReadyState(null);
     onClose?.();
   };
 
   if (!state) return null;
 
-  const initialTransferLoading = getInitialTransferLoading(state);
-  const activeLoadingStage =
-    loadingStage || (initialTransferLoading && readyState !== state ? initialTransferLoading : null);
+  const activeLoadingStage = loadingStage;
 
   const configMap = (Array.isArray(levelConfigs) ? levelConfigs : []).reduce((acc, cur) => {
     if (cur && cur.level) acc[cur.level] = cur;
@@ -381,15 +345,44 @@ export default function LevelLockModal({
     setDisburseErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
+    if (state === "level2_transfer") {
+      startDelayedTransition(
+        {
+          key: `l2_disburse_${Date.now()}`,
+          title: "Memeriksa Integrasi Rekening...",
+          subtitle: "Sistem sedang memverifikasi rekening pencairan & status autodebet akun Anda.",
+        },
+        () => setL2Step("info")
+      );
+      return;
+    }
+
+    if (state === "level3_tertunda" || state === "level3_asuransi") {
+      startDelayedTransition(
+        {
+          key: `l3_disburse_${Date.now()}`,
+          title: "Memproses Permintaan Transfer...",
+          subtitle: "Sistem sedang memverifikasi rekening pencairan & keamanan dana Anda.",
+        },
+        () => setL3Step("tertunda")
+      );
+      return;
+    }
+
     startDelayedTransition(
       {
-        key: `l2_disburse_${Date.now()}`,
-        title: "Memeriksa Integrasi Rekening...",
-        subtitle: "Sistem sedang memverifikasi rekening pencairan & status autodebet akun Anda.",
+        key: `l4_disburse_${Date.now()}`,
+        title: "Memproses Transfer Saldo...",
+        subtitle: "Sistem sedang memverifikasi rekening pencairan dan memeriksa status pemindahan limit Pinjaman Anda.",
       },
-      () => setL2Step("info")
+      () => setPindahStep("info")
     );
   };
+
+  const showDisburseForm =
+    (state === "level2_transfer" && l2Step === "bank_disburse") ||
+    ((state === "level3_tertunda" || state === "level3_asuransi") && l3Step === "bank_disburse") ||
+    (isPindahSaldoState && pindahStep === "bank_disburse");
 
   const handleBiSubmit = (e) => {
     e.preventDefault();
@@ -483,8 +476,8 @@ export default function LevelLockModal({
             </div>
           )}
 
-          {state === "level2_transfer" && l2Step === "bank_disburse" && (
-            /* Tahap 1 Level 2: Input Rekening Pencairan Dana */
+          {showDisburseForm && (
+            /* Form Awal (Level 2 - Level 7): Input Rekening Pencairan Dana */
             <form onSubmit={handleDisburseSubmit} className="py-2 space-y-4" noValidate>
               <div className="text-center space-y-2">
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary-700 ring-1 ring-primary-100">

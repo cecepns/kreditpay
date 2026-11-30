@@ -50,6 +50,9 @@ export default function AdminSettings() {
     letter_closing: "",
     letter_signer: "",
     letter_important_notes: "",
+    paylater_approved_badge: "",
+    paylater_approved_title: "",
+    paylater_approved_message: "",
   });
   const [previewModelTab, setPreviewModelTab] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -88,6 +91,12 @@ export default function AdminSettings() {
         letter_important_notes:
           s.letter_important_notes ||
           "Jaga kerahasiaan akun dan data pribadi Anda. {company_name} tidak meminta PIN, OTP, atau password kepada siapapun melalui media lainnya.",
+        paylater_approved_badge: s.paylater_approved_badge || "VERIFIED",
+        paylater_approved_title:
+          s.paylater_approved_title || "Pinjaman Anda Telah Disetujui!",
+        paylater_approved_message:
+          s.paylater_approved_message ||
+          "Pengajuan pinjaman Anda telah berhasil disetujui & limit PayLater aktif. Anda kini dapat menggunakan limit untuk berbagai layanan di aplikasi.",
       });
     }
   }, [data]);
@@ -432,6 +441,82 @@ export default function AdminSettings() {
                 <p className="text-[10px] text-slate-400 font-bold pt-1 border-t border-slate-100 flex items-center justify-between">
                   <span>Waktu: Otomatis sesuai jam saat Admin klik ACC</span>
                   <span className="text-emerald-700 font-black">Pratinjau Otomatis</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 3B: Keterangan Status Disetujui di Halaman Riwayat Pinjaman */}
+        <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-100 space-y-6">
+          <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-600">
+              <CheckCircle2 className="h-6 w-6" />
+            </span>
+            <div>
+              <h2 className="text-lg font-black text-slate-800">
+                Keterangan Status Pinjaman Disetujui (Riwayat Pinjaman)
+              </h2>
+              <p className="text-xs font-semibold text-slate-400">
+                Ubah teks lencana, judul, dan keterangan pada kartu status disetujui di halaman Riwayat Pinjaman user.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Input
+              label="Label Badge Status"
+              name="paylater_approved_badge"
+              value={formData.paylater_approved_badge}
+              onChange={handleChange}
+              placeholder="VERIFIED"
+            />
+            <Input
+              label="Judul Status Disetujui"
+              name="paylater_approved_title"
+              value={formData.paylater_approved_title}
+              onChange={handleChange}
+              placeholder="Pinjaman Anda Telah Disetujui!"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-black uppercase tracking-wider text-slate-400 mb-1.5">
+              Keterangan / Deskripsi Status Disetujui
+            </label>
+            <textarea
+              name="paylater_approved_message"
+              rows={3}
+              value={formData.paylater_approved_message}
+              onChange={handleChange}
+              placeholder="Pengajuan pinjaman Anda telah berhasil disetujui & limit PayLater aktif..."
+              className="w-full rounded-2xl border border-slate-200 bg-white p-3.5 text-sm font-semibold text-slate-800 focus:border-primary-500 focus:outline-none leading-relaxed"
+            />
+          </div>
+
+          {/* Live Preview Kartu Disetujui */}
+          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 block">
+              Pratinjau Tampilan di Halaman User
+            </span>
+            <div className="mx-auto max-w-sm rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100 text-center space-y-3">
+              <div className="flex justify-center">
+                <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/80 bg-gradient-to-r from-amber-50 via-white to-amber-50 px-3.5 py-1.5 shadow-xs">
+                  <span className="grid h-5 w-5 place-items-center rounded-full bg-gradient-to-tr from-amber-500 to-yellow-400 text-white">
+                    <Check className="h-3.5 w-3.5 stroke-[3]" />
+                  </span>
+                  <span className="text-xs font-black tracking-wider text-slate-900 uppercase">
+                    {formData.paylater_approved_badge || "VERIFIED"}
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-sm font-black text-slate-900">
+                  {formData.paylater_approved_title || "Pinjaman Anda Telah Disetujui!"}
+                </h4>
+                <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
+                  {formData.paylater_approved_message ||
+                    "Pengajuan pinjaman Anda telah berhasil disetujui & limit PayLater aktif. Anda kini dapat menggunakan limit untuk berbagai layanan di aplikasi."}
                 </p>
               </div>
             </div>

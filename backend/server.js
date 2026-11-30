@@ -794,7 +794,7 @@ app.get("/api/paylater/status", userOnly, wrap(async (req, res) => {
     [req.user.id]
   );
   const [settingsRows] = await db.query(
-    "SELECT setting_key, setting_value FROM app_settings WHERE setting_key LIKE 'letter_%' OR setting_key = 'app_name'"
+    "SELECT setting_key, setting_value FROM app_settings WHERE setting_key LIKE 'letter_%' OR setting_key LIKE 'paylater_approved_%' OR setting_key = 'app_name'"
   );
   const letter_template = settingsRows.reduce((acc, r) => {
     acc[r.setting_key] = r.setting_value;
@@ -1873,6 +1873,9 @@ app.put("/api/admin/settings", adminOnly, wrap(async (req, res) => {
     "letter_closing",
     "letter_signer",
     "letter_important_notes",
+    "paylater_approved_badge",
+    "paylater_approved_title",
+    "paylater_approved_message",
   ];
   for (const key of allowed) {
     if (body[key] !== undefined) {
