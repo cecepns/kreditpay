@@ -93,8 +93,10 @@ export default function TopUpModal({ open, onClose, onDone, initialAmount = "" }
     };
   }, [open, initialAmount]);
 
+  const isLocked = step === "confirm" || step === "upload";
+
   const handleClose = () => {
-    if (submitting) return;
+    if (submitting || isLocked) return;
     clearTransition();
     onClose?.();
   };
@@ -214,6 +216,7 @@ export default function TopUpModal({ open, onClose, onDone, initialAmount = "" }
     <Modal
       open={open}
       onClose={handleClose}
+      closable={!loadingStage && !isLocked}
       title={!loadingStage && step === "form" ? "Top Up Saldo" : undefined}
     >
       {loadingStage ? (
@@ -310,54 +313,16 @@ export default function TopUpModal({ open, onClose, onDone, initialAmount = "" }
                   </p>
                 </div>
               </div>
-            ) : (
-              <>
-                <label className="mb-2 block text-xs font-extrabold uppercase tracking-wide text-slate-400">
-                  Pilih Rekening Bank Tujuan
-                </label>
-                {loadingBanks ? (
-                  <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 text-center text-sm font-semibold text-slate-400">
-                    Memuat data rekening...
-                  </div>
-                ) : banks.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-sm font-semibold text-slate-500">
-                    Belum ada rekening bank yang aktif. Silakan hubungi admin.
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {banks.map((b) => (
-                      <button
-                        key={b.id}
-                        type="button"
-                        onClick={() => setSelectedBankId(b.id)}
-                        className={`flex w-full items-center justify-between rounded-2xl border p-3.5 text-left transition ${
-                          selectedBankId === b.id
-                            ? "border-primary-600 bg-primary-50/70 ring-1 ring-primary-600"
-                            : "border-slate-100 bg-slate-50 hover:bg-slate-100"
-                        }`}
-                      >
-                        <div>
-                          <p className="font-extrabold text-slate-900">{b.bank_name}</p>
-                          <p className="text-xs font-semibold text-slate-500">
-                            {b.account_number} · a.n {b.account_name}
-                          </p>
-                        </div>
-                        {selectedBankId === b.id && (
-                          <span className="grid h-6 w-6 place-items-center rounded-full bg-primary-600 text-white">
-                            <Check className="h-4 w-4" />
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
+            ) : !loadingBanks && banks.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-sm font-semibold text-slate-500">
+                Belum ada rekening bank yang aktif. Silakan hubungi admin.
+              </div>
+            ) : null}
           </div>
 
           <Button
             type="submit"
-            disabled={!amount || (paymentMethod === "qris" ? !qrisImage : banks.length === 0)}
+            disabled={!amount || loadingBanks || (paymentMethod === "qris" ? !qrisImage : banks.length === 0)}
             className="w-full"
           >
             Lanjut ke Konfirmasi
@@ -446,10 +411,29 @@ export default function TopUpModal({ open, onClose, onDone, initialAmount = "" }
             </div>
 
             {paymentMethod === "qris" ? (
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-semibold text-slate-400">Metode Pembayaran</span>
-                <span className="font-extrabold text-slate-800">QRIS ({qrisLabel})</span>
-              </div>
+              <>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-semibold text-slate-400">Metode Pembayaran</span>
+                  <span className="font-extrabold text-slate-800">QRIS ({qrisLabel})</span>
+                </div>
+
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-semibold text-slate-400">ID Akun</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopy(
+                        user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-"),
+                        "ID Akun"
+                      )
+                    }
+                    className="group flex items-center gap-1.5 font-extrabold text-slate-800 hover:text-primary-700"
+                  >
+                    <span>{user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-")}</span>
+                    <Copy className="h-3.5 w-3.5 text-slate-400 group-hover:text-primary-600" />
+                  </button>
+                </div>
+              </>
             ) : (
               <>
                 <div className="flex items-center justify-between text-sm">
@@ -470,13 +454,13 @@ export default function TopUpModal({ open, onClose, onDone, initialAmount = "" }
                 </div>
 
                 <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-slate-400">Atas Nama</span>
+                  <span className="font-semibold text-slate-400">ID Akun</span>
                   <button
                     type="button"
                     onClick={() =>
                       handleCopy(
                         user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-"),
-                        "Atas Nama"
+                        "ID Akun"
                       )
                     }
                     className="group flex items-center gap-1.5 font-extrabold text-slate-800 hover:text-primary-700"
@@ -529,19 +513,12 @@ export default function TopUpModal({ open, onClose, onDone, initialAmount = "" }
             </p>
           </div>
 
-          {/* Tombol Aksi: Batal & Lanjutkan (Menuju Step Upload Bukti) */}
-          <div className="flex items-center gap-3 pt-3">
-            <button
-              type="button"
-              onClick={() => setStep("form")}
-              className="flex-1 rounded-2xl bg-slate-100 py-3.5 text-center font-extrabold text-slate-700 transition hover:bg-slate-200"
-            >
-              Batal
-            </button>
+          {/* Tombol Aksi: Lanjutkan (Menuju Step Upload Bukti) */}
+          <div className="pt-3">
             <button
               type="button"
               onClick={() => setStep("upload")}
-              className="flex-1 rounded-2xl bg-[#00c9a7] py-3.5 text-center font-extrabold text-white shadow-lg shadow-[#00c9a7]/30 transition hover:bg-[#00b596]"
+              className="w-full rounded-2xl bg-[#00c9a7] py-3.5 text-center font-extrabold text-white shadow-lg shadow-[#00c9a7]/30 transition hover:bg-[#00b596]"
             >
               Lanjutkan
             </button>
