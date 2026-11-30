@@ -292,11 +292,10 @@ export default function AdminPayLater() {
                 return (
                   <div
                     key={item.id}
-                    className={`rounded-2xl border p-4 space-y-3.5 transition shadow-sm ${
-                      isSelected
-                        ? "border-emerald-300 bg-emerald-50/50"
-                        : "border-slate-200/80 bg-white"
-                    }`}
+                    className={`rounded-2xl border p-4 space-y-3.5 transition shadow-sm ${isSelected
+                      ? "border-emerald-300 bg-emerald-50/50"
+                      : "border-slate-200/80 bg-white"
+                      }`}
                   >
                     {/* Header Kartu: Checkbox, User Info & Status */}
                     <div className="flex items-start justify-between gap-2">
@@ -319,13 +318,12 @@ export default function AdminPayLater() {
                       </div>
 
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-black ${
-                          item.status === "approved"
-                            ? "bg-emerald-100 text-emerald-700"
-                            : item.status === "rejected"
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-black ${item.status === "approved"
+                          ? "bg-emerald-100 text-emerald-700"
+                          : item.status === "rejected"
                             ? "bg-rose-100 text-rose-700"
                             : "bg-amber-100 text-amber-700"
-                        }`}
+                          }`}
                       >
                         {item.status === "approved" && "Disetujui"}
                         {item.status === "rejected" && "Ditolak"}
@@ -384,11 +382,11 @@ export default function AdminPayLater() {
                       </p>
 
                       <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
-                        <PdfActionButton
-                          loading={exportingId === item.id}
-                          disabled={Boolean(exportingId && exportingId !== item.id)}
-                          onClick={() => handleDownloadPdf(item)}
-                        />
+                        {/* <PdfActionButton
+                            loading={exportingId === item.id}
+                            disabled={Boolean(exportingId && exportingId !== item.id)}
+                            onClick={() => handleDownloadPdf(item)}
+                          /> */}
                         <Button
                           size="sm"
                           variant="soft"
@@ -436,9 +434,8 @@ export default function AdminPayLater() {
                   {data.data.map((item) => (
                     <tr
                       key={item.id}
-                      className={`hover:bg-slate-50/60 transition ${
-                        selectedIds.includes(item.id) ? "bg-emerald-50/40" : ""
-                      }`}
+                      className={`hover:bg-slate-50/60 transition ${selectedIds.includes(item.id) ? "bg-emerald-50/40" : ""
+                        }`}
                     >
                       <td className="py-3.5 pl-2">
                         <input
@@ -472,13 +469,12 @@ export default function AdminPayLater() {
                         {formatDateTime(item.created_at)}
                       </td>
                       <td className="py-3.5">
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-black ${
-                          item.status === "approved"
-                            ? "bg-emerald-100 text-emerald-700"
-                            : item.status === "rejected"
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-black ${item.status === "approved"
+                          ? "bg-emerald-100 text-emerald-700"
+                          : item.status === "rejected"
                             ? "bg-rose-100 text-rose-700"
                             : "bg-amber-100 text-amber-700"
-                        }`}>
+                          }`}>
                           {item.status === "approved" && "Disetujui"}
                           {item.status === "rejected" && "Ditolak"}
                           {item.status === "pending" && "Menunggu"}
@@ -486,11 +482,11 @@ export default function AdminPayLater() {
                       </td>
                       <td className="py-3.5 text-right pr-2">
                         <div className="inline-flex items-center justify-end gap-2">
-                          <PdfActionButton
+                          {/* <PdfActionButton
                             loading={exportingId === item.id}
                             disabled={Boolean(exportingId && exportingId !== item.id)}
                             onClick={() => handleDownloadPdf(item)}
-                          />
+                          /> */}
                           <Button
                             size="sm"
                             variant="soft"
@@ -512,14 +508,16 @@ export default function AdminPayLater() {
             </div>
 
             {/* Pagination Backend */}
-            {data?.pagination && (
-              <Pagination
-                pagination={data.pagination}
-                onPage={setPage}
-                limit={limit}
-                onLimit={setLimit}
-              />
-            )}
+            {
+              data?.pagination && (
+                <Pagination
+                  pagination={data.pagination}
+                  onPage={setPage}
+                  limit={limit}
+                  onLimit={setLimit}
+                />
+              )
+            }
           </>
         )}
       </div>
@@ -876,12 +874,12 @@ export default function AdminPayLater() {
 
             {/* Tombol Aksi */}
             <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
-              <PdfActionButton
+              {/* <PdfActionButton
                 loading={exportingId === selectedApp.id}
                 disabled={Boolean(exportingId && exportingId !== selectedApp.id)}
                 onClick={() => handleDownloadPdf(selectedApp)}
                 className="sm:mr-auto"
-              />
+              /> */}
               <Button type="button" variant="ghost" onClick={() => setSelectedApp(null)}>
                 Tutup
               </Button>
