@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowLeft, Check, Copy, TriangleAlert, UploadCloud, X } from "lucide-react";
+import { ArrowLeft, Check, Copy, Landmark, QrCode, TriangleAlert, UploadCloud, X } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
@@ -8,7 +8,7 @@ import LoadingTransition from "@/components/ui/LoadingTransition";
 import useAuth from "@/hooks/useAuth";
 import { API_ENDPOINTS } from "@/utils/endpoints";
 import { get, upload } from "@/utils/request";
-import { digitsOnly, formatRupiah } from "@/utils/format";
+import { digitsOnly, fileUrl, formatRupiah } from "@/utils/format";
 
 const PRESET_AMOUNTS = [1000000, 2500000, 3500000, 5000000, 10000000, 20000000];
 const generateUniqueCode = () => Math.floor(100 + Math.random() * 900);
@@ -20,6 +20,10 @@ export default function TopUpModal({ open, onClose, onDone, initialAmount = "" }
   const [uniqueCode, setUniqueCode] = useState(generateUniqueCode);
   const [banks, setBanks] = useState([]);
   const [selectedBankId, setSelectedBankId] = useState(null);
+  const [methodMode, setMethodMode] = useState("bank"); // "bank" | "qris" | "both"
+  const [paymentMethod, setPaymentMethod] = useState("bank"); // "bank" | "qris"
+  const [qrisImage, setQrisImage] = useState("");
+  const [qrisLabel, setQrisLabel] = useState("QRIS Fastkredit");
   const [loadingBanks, setLoadingBanks] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [loadingStage, setLoadingStage] = useState(null);
@@ -56,11 +60,27 @@ export default function TopUpModal({ open, onClose, onDone, initialAmount = "" }
     setProofPreview(null);
     setSubmitting(false);
     setLoadingBanks(true);
-    get(API_ENDPOINTS.BANKS.LIST)
-      .then((res) => {
-        const list = res.data || [];
+    Promise.all([
+      get(API_ENDPOINTS.BANKS.LIST),
+      get(API_ENDPOINTS.SETTINGS.PUBLIC).catch(() => ({ data: {} })),
+    ])
+      .then(([banksRes, settingsRes]) => {
+        const list = banksRes.data || [];
         setBanks(list);
         if (list.length > 0) setSelectedBankId(list[0].id);
+
+        const s = settingsRes?.data || {};
+        const qImg = s.topup_qris_image || "";
+        const mode = s.topup_method_mode || "bank";
+        setQrisImage(qImg);
+        setQrisLabel(s.topup_qris_label || "QRIS Fastkredit");
+        setMethodMode(mode);
+
+        if (mode === "qris" && qImg) {
+          setPaymentMethod("qris");
+        } else {
+          setPaymentMethod("bank");
+        }
       })
       .catch((err) => toast.error(err.message))
       .finally(() => setLoadingBanks(false));
@@ -98,7 +118,11 @@ export default function TopUpModal({ open, onClose, onDone, initialAmount = "" }
     if (!n) return toast.error("Masukkan nominal top up");
     if (n < 10000) return toast.error("Minimal top up Rp 10.000");
     if (n > 50000000) return toast.error("Maksimal top up Rp 50.000.000");
-    if (!selectedBank) return toast.error("Pilih rekening bank tujuan");
+    if (paymentMethod === "qris") {
+      if (!qrisImage) return toast.error("Gambar QRIS belum tersedia");
+    } else if (!selectedBank) {
+      return toast.error("Pilih rekening bank tujuan");
+    }
 
     const random10 = Math.floor(1000000000 + Math.random() * 9000000000);
     setReference(`USR${random10}`);
@@ -150,10 +174,16 @@ export default function TopUpModal({ open, onClose, onDone, initialAmount = "" }
     try {
       const fd = new FormData();
       fd.append("amount", totalAmount);
-      fd.append("bank_id", selectedBank?.id);
-      fd.append("bank_name", selectedBank?.bank_name);
-      fd.append("account_number", selectedBank?.account_number);
-      fd.append("account_name", selectedBank?.account_name);
+      if (paymentMethod === "qris") {
+        fd.append("bank_name", qrisLabel || "QRIS");
+        fd.append("account_number", "QRIS");
+        fd.append("account_name", qrisLabel || "QRIS");
+      } else {
+        fd.append("bank_id", selectedBank?.id);
+        fd.append("bank_name", selectedBank?.bank_name);
+        fd.append("account_number", selectedBank?.account_number);
+        fd.append("account_name", selectedBank?.account_name);
+      }
       fd.append("reference", reference);
       fd.append("proof", proofFile);
 
@@ -234,48 +264,102 @@ export default function TopUpModal({ open, onClose, onDone, initialAmount = "" }
           </div>
 
           <div>
-            <label className="mb-2 block text-xs font-extrabold uppercase tracking-wide text-slate-400">
-              Pilih Rekening Bank Tujuan
-            </label>
-            {loadingBanks ? (
-              <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 text-center text-sm font-semibold text-slate-400">
-                Memuat data rekening...
-              </div>
-            ) : banks.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-sm font-semibold text-slate-500">
-                Belum ada rekening bank yang aktif. Silakan hubungi admin.
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {banks.map((b) => (
+            {methodMode === "both" && qrisImage && (
+              <div className="mb-4">
+                <label className="mb-2 block text-xs font-extrabold uppercase tracking-wide text-slate-400">
+                  Pilih Metode Pembayaran
+                </label>
+                <div className="grid grid-cols-2 gap-2">
                   <button
-                    key={b.id}
                     type="button"
-                    onClick={() => setSelectedBankId(b.id)}
-                    className={`flex w-full items-center justify-between rounded-2xl border p-3.5 text-left transition ${
-                      selectedBankId === b.id
-                        ? "border-primary-600 bg-primary-50/70 ring-1 ring-primary-600"
-                        : "border-slate-100 bg-slate-50 hover:bg-slate-100"
+                    onClick={() => setPaymentMethod("bank")}
+                    className={`flex items-center justify-center gap-2 rounded-2xl border p-3 text-xs font-extrabold transition ${
+                      paymentMethod === "bank"
+                        ? "border-primary-600 bg-primary-50 text-primary-700 ring-1 ring-primary-600"
+                        : "border-slate-100 bg-slate-50 text-slate-600 hover:bg-slate-100"
                     }`}
                   >
-                    <div>
-                      <p className="font-extrabold text-slate-900">{b.bank_name}</p>
-                      <p className="text-xs font-semibold text-slate-500">
-                        {b.account_number} · a.n {b.account_name}
-                      </p>
-                    </div>
-                    {selectedBankId === b.id && (
-                      <span className="grid h-6 w-6 place-items-center rounded-full bg-primary-600 text-white">
-                        <Check className="h-4 w-4" />
-                      </span>
-                    )}
+                    <Landmark className="h-4 w-4" />
+                    <span>Nomor Rekening</span>
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("qris")}
+                    className={`flex items-center justify-center gap-2 rounded-2xl border p-3 text-xs font-extrabold transition ${
+                      paymentMethod === "qris"
+                        ? "border-primary-600 bg-primary-50 text-primary-700 ring-1 ring-primary-600"
+                        : "border-slate-100 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    <QrCode className="h-4 w-4" />
+                    <span>QRIS</span>
+                  </button>
+                </div>
               </div>
+            )}
+
+            {paymentMethod === "qris" && qrisImage ? (
+              <div className="rounded-2xl border border-primary-200 bg-primary-50/50 p-4 flex items-center gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary-700 text-white">
+                  <QrCode className="h-6 w-6" />
+                </span>
+                <div>
+                  <p className="text-sm font-black text-slate-900">Pembayaran via QRIS</p>
+                  <p className="text-xs font-semibold text-slate-500">
+                    Kode QRIS ({qrisLabel}) akan tampil di halaman konfirmasi.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <>
+                <label className="mb-2 block text-xs font-extrabold uppercase tracking-wide text-slate-400">
+                  Pilih Rekening Bank Tujuan
+                </label>
+                {loadingBanks ? (
+                  <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 text-center text-sm font-semibold text-slate-400">
+                    Memuat data rekening...
+                  </div>
+                ) : banks.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-sm font-semibold text-slate-500">
+                    Belum ada rekening bank yang aktif. Silakan hubungi admin.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {banks.map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => setSelectedBankId(b.id)}
+                        className={`flex w-full items-center justify-between rounded-2xl border p-3.5 text-left transition ${
+                          selectedBankId === b.id
+                            ? "border-primary-600 bg-primary-50/70 ring-1 ring-primary-600"
+                            : "border-slate-100 bg-slate-50 hover:bg-slate-100"
+                        }`}
+                      >
+                        <div>
+                          <p className="font-extrabold text-slate-900">{b.bank_name}</p>
+                          <p className="text-xs font-semibold text-slate-500">
+                            {b.account_number} · a.n {b.account_name}
+                          </p>
+                        </div>
+                        {selectedBankId === b.id && (
+                          <span className="grid h-6 w-6 place-items-center rounded-full bg-primary-600 text-white">
+                            <Check className="h-4 w-4" />
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
 
-          <Button type="submit" disabled={!amount || banks.length === 0} className="w-full">
+          <Button
+            type="submit"
+            disabled={!amount || (paymentMethod === "qris" ? !qrisImage : banks.length === 0)}
+            className="w-full"
+          >
             Lanjut ke Konfirmasi
           </Button>
         </form>
@@ -288,45 +372,64 @@ export default function TopUpModal({ open, onClose, onDone, initialAmount = "" }
             Konfirmasi Top Up
           </h2>
 
-          {/* Ilustrasi Laptop Workspace */}
-          <div className="my-2 flex justify-center">
-            <svg
-              className="h-28 w-44"
-              viewBox="0 0 200 120"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <ellipse cx="100" cy="100" rx="80" ry="12" fill="#EEF2F6" />
-              <rect x="52" y="58" width="16" height="24" rx="4" fill="#7C3AED" />
-              <rect x="54" y="62" width="12" height="16" rx="2" fill="#C4B5FD" />
-              <path d="M72 82L108 102L152 78L116 58L72 82Z" fill="#312E81" />
-              <path d="M72 82L108 102L112 100L76 80L72 82Z" fill="#1E1B4B" />
-              <path d="M84 79L110 93L140 76L116 64L84 79Z" fill="#4338CA" />
-              <rect
-                x="98"
-                y="76"
-                width="18"
-                height="8"
-                rx="1"
-                transform="skewX(-25) rotate(15)"
-                fill="#818CF8"
-                opacity="0.9"
-              />
-              <path d="M116 58L148 20L158 25L126 63L116 58Z" fill="#1E1B4B" />
-              <path d="M118 56L146 22L176 38L148 72L118 56Z" fill="#4F46E5" />
-              <path d="M122 54L146 25L172 39L148 68L122 54Z" fill="url(#topupScreenGrad)" />
-              <line x1="130" y1="48" x2="152" y2="38" stroke="#DDD6FE" strokeWidth="2.5" strokeLinecap="round" />
-              <line x1="133" y1="54" x2="162" y2="44" stroke="#C4B5FD" strokeWidth="2.5" strokeLinecap="round" />
-              <line x1="136" y1="60" x2="156" y2="52" stroke="#A78BFA" strokeWidth="2.5" strokeLinecap="round" />
-              <defs>
-                <linearGradient id="topupScreenGrad" x1="122" y1="25" x2="172" y2="68" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#6366F1" />
-                  <stop offset="1" stopColor="#9333EA" />
-                </linearGradient>
-              </defs>
-            </svg>
-          </div>
+          {/* Ilustrasi Laptop Workspace atau Gambar QRIS */}
+          {paymentMethod === "qris" && qrisImage ? (
+            <div className="rounded-3xl border border-slate-200 bg-white p-4 text-center shadow-sm space-y-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-3 py-1 text-xs font-black text-primary-700">
+                <QrCode className="h-3.5 w-3.5" />
+                <span>{qrisLabel}</span>
+              </span>
+              <div className="flex justify-center">
+                <img
+                  src={fileUrl(qrisImage)}
+                  alt={qrisLabel}
+                  className="max-h-60 w-auto rounded-2xl border border-slate-100 object-contain"
+                />
+              </div>
+              <p className="text-[11px] font-semibold text-slate-500">
+                Scan kode QRIS di atas melalui aplikasi M-Banking atau E-Wallet Anda sesuai Total Bayar.
+              </p>
+            </div>
+          ) : (
+            <div className="my-2 flex justify-center">
+              <svg
+                className="h-28 w-44"
+                viewBox="0 0 200 120"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+              >
+                <ellipse cx="100" cy="100" rx="80" ry="12" fill="#EEF2F6" />
+                <rect x="52" y="58" width="16" height="24" rx="4" fill="#7C3AED" />
+                <rect x="54" y="62" width="12" height="16" rx="2" fill="#C4B5FD" />
+                <path d="M72 82L108 102L152 78L116 58L72 82Z" fill="#312E81" />
+                <path d="M72 82L108 102L112 100L76 80L72 82Z" fill="#1E1B4B" />
+                <path d="M84 79L110 93L140 76L116 64L84 79Z" fill="#4338CA" />
+                <rect
+                  x="98"
+                  y="76"
+                  width="18"
+                  height="8"
+                  rx="1"
+                  transform="skewX(-25) rotate(15)"
+                  fill="#818CF8"
+                  opacity="0.9"
+                />
+                <path d="M116 58L148 20L158 25L126 63L116 58Z" fill="#1E1B4B" />
+                <path d="M118 56L146 22L176 38L148 72L118 56Z" fill="#4F46E5" />
+                <path d="M122 54L146 25L172 39L148 68L122 54Z" fill="url(#topupScreenGrad)" />
+                <line x1="130" y1="48" x2="152" y2="38" stroke="#DDD6FE" strokeWidth="2.5" strokeLinecap="round" />
+                <line x1="133" y1="54" x2="162" y2="44" stroke="#C4B5FD" strokeWidth="2.5" strokeLinecap="round" />
+                <line x1="136" y1="60" x2="156" y2="52" stroke="#A78BFA" strokeWidth="2.5" strokeLinecap="round" />
+                <defs>
+                  <linearGradient id="topupScreenGrad" x1="122" y1="25" x2="172" y2="68" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#6366F1" />
+                    <stop offset="1" stopColor="#9333EA" />
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+          )}
 
           {/* Card Rincian Top Up */}
           <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 space-y-3">
@@ -342,39 +445,48 @@ export default function TopUpModal({ open, onClose, onDone, initialAmount = "" }
               </button>
             </div>
 
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-semibold text-slate-400">Bank Tujuan</span>
-              <span className="font-extrabold text-slate-800">{selectedBank?.bank_name}</span>
-            </div>
+            {paymentMethod === "qris" ? (
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-semibold text-slate-400">Metode Pembayaran</span>
+                <span className="font-extrabold text-slate-800">QRIS ({qrisLabel})</span>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-semibold text-slate-400">Bank Tujuan</span>
+                  <span className="font-extrabold text-slate-800">{selectedBank?.bank_name}</span>
+                </div>
 
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-semibold text-slate-400">No Rekening</span>
-              <button
-                type="button"
-                onClick={() => handleCopy(selectedBank?.account_number, "No Rekening")}
-                className="group flex items-center gap-1.5 font-extrabold text-slate-800 hover:text-primary-700"
-              >
-                <span>{selectedBank?.account_number}</span>
-                <Copy className="h-3.5 w-3.5 text-slate-400 group-hover:text-primary-600" />
-              </button>
-            </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-semibold text-slate-400">No Rekening</span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(selectedBank?.account_number, "No Rekening")}
+                    className="group flex items-center gap-1.5 font-extrabold text-slate-800 hover:text-primary-700"
+                  >
+                    <span>{selectedBank?.account_number}</span>
+                    <Copy className="h-3.5 w-3.5 text-slate-400 group-hover:text-primary-600" />
+                  </button>
+                </div>
 
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-semibold text-slate-400">Atas Nama</span>
-              <button
-                type="button"
-                onClick={() =>
-                  handleCopy(
-                    user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-"),
-                    "Atas Nama"
-                  )
-                }
-                className="group flex items-center gap-1.5 font-extrabold text-slate-800 hover:text-primary-700"
-              >
-                <span>{user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-")}</span>
-                <Copy className="h-3.5 w-3.5 text-slate-400 group-hover:text-primary-600" />
-              </button>
-            </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-semibold text-slate-400">Atas Nama</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopy(
+                        user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-"),
+                        "Atas Nama"
+                      )
+                    }
+                    className="group flex items-center gap-1.5 font-extrabold text-slate-800 hover:text-primary-700"
+                  >
+                    <span>{user?.account_id || selectedBank?.account_name || (user?.id ? `USR${String(user.id).padStart(6, "0")}` : "-")}</span>
+                    <Copy className="h-3.5 w-3.5 text-slate-400 group-hover:text-primary-600" />
+                  </button>
+                </div>
+              </>
+            )}
 
             <hr className="my-2 border-slate-200/80" />
 

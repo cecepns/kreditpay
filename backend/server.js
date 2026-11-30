@@ -406,6 +406,15 @@ const uploadPromo = multer({
   fileFilter: (req, file, cb) => (MIME_EXT[file.mimetype] ? cb(null, true) : cb(new Error("INVALID_FILE"))),
 });
 
+const uploadQris = multer({
+  storage: multer.diskStorage({
+    destination: UPLOAD_DIR,
+    filename: (req, file, cb) => cb(null, `qris-${Date.now()}${MIME_EXT[file.mimetype] || ".png"}`),
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => (MIME_EXT[file.mimetype] ? cb(null, true) : cb(new Error("INVALID_FILE"))),
+});
+
 /* ───────────── App ───────────── */
 const app = express();
 app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",") : true }));
@@ -1886,6 +1895,16 @@ app.delete("/api/admin/live-disbursements/:id", adminOnly, wrap(async (req, res)
   ok(res, null, { message: "Data Live Pencairan berhasil dihapus" });
 }));
 
+app.post("/api/admin/topup-qris", adminOnly, uploadQris.single("qris"), wrap(async (req, res) => {
+  if (!req.file) return fail(res, 400, "Gambar QRIS wajib diupload");
+  const qrisPath = `/uploads/${req.file.filename}`;
+  await db.query(
+    "INSERT INTO app_settings (setting_key, setting_value, description) VALUES ('topup_qris_image', ?, 'Path gambar QRIS Top Up') ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
+    [qrisPath]
+  );
+  ok(res, { qris_image: qrisPath }, { message: "Gambar QRIS berhasil diupload" });
+}));
+
 /* ── App Settings (Public & Admin) ── */
 app.get("/api/settings/public", wrap(async (req, res) => {
   const [rows] = await db.query("SELECT setting_key, setting_value FROM app_settings WHERE setting_key NOT IN ('vapid_private_key')");
@@ -1969,6 +1988,8 @@ app.put("/api/admin/settings", adminOnly, wrap(async (req, res) => {
     "ppob_lock_button_text",
     "promo_display_mode",
     "live_disbursements_enabled",
+    "topup_method_mode",
+    "topup_qris_label",
   ];
   for (const key of allowed) {
     if (body[key] !== undefined) {

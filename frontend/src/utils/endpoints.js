@@ -64,7 +64,7 @@ export const API_ENDPOINTS = {
       APPLY_ALL_ACCOUNT_ID: "/admin/users/apply-all-account-id",
       DEFAULT_ACCOUNT_ID: "/admin/users/default-account-id",
     },
-    BANKS: { LIST: "/admin/banks", DETAIL: (id) => `/admin/banks/${id}` },
+    BANKS: { LIST: "/admin/banks", DETAIL: (id) => `/admin/banks/${id}`, QRIS: "/admin/topup-qris" },
     NOTIFICATIONS: {
       LIST: "/admin/notifications",
       DETAIL: (id) => `/admin/notifications/${id}`,

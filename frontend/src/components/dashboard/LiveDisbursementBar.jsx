@@ -86,25 +86,25 @@ export default function LiveDisbursementBar({ items = [], loading = false }) {
   return (
     <section
       aria-label="Live Pencairan"
-      className="flex items-center gap-2.5 rounded-2xl bg-white px-3 py-2.5 shadow-sm ring-1 ring-slate-100 overflow-hidden"
+      className="flex items-center gap-3.5 rounded-2xl bg-white px-3.5 py-3 shadow-sm ring-1 ring-slate-100 overflow-hidden"
     >
-      <div className="shrink-0 pr-2 border-r border-slate-100">
+      <div className="shrink-0 pr-3 border-r border-slate-100">
         <LiveBadgeLogo />
       </div>
 
       <div className="relative min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
         <div
           style={{ animationDuration: `${durationSec}s` }}
-          className="animate-live-marquee flex w-max items-center gap-2.5 hover:[animation-play-state:paused]"
+          className="animate-live-marquee flex w-max items-center gap-5 pr-5 hover:[animation-play-state:paused]"
         >
           {trackItems.map((item, idx) => (
             <div
               key={`${item.id}-${idx}`}
-              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-slate-50 px-3 py-1.5 ring-1 ring-slate-100"
+              className="inline-flex shrink-0 items-center gap-3 whitespace-nowrap rounded-xl bg-slate-50 px-3.5 py-2 ring-1 ring-slate-100"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
               <span className="text-xs font-extrabold text-slate-800">{item.name}</span>
-              <span className="inline-flex items-center gap-1 text-xs font-black text-emerald-600 tabular-nums">
+              <span className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-600 tabular-nums">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 {formatRupiah(item.amount)}
               </span>
