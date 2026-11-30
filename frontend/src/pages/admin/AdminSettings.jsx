@@ -53,6 +53,11 @@ export default function AdminSettings() {
     paylater_approved_badge: "",
     paylater_approved_title: "",
     paylater_approved_message: "",
+    ppob_lock_title: "",
+    ppob_lock_message: "",
+    ppob_lock_subtitle: "",
+    ppob_lock_note: "",
+    ppob_lock_button_text: "",
   });
   const [previewModelTab, setPreviewModelTab] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -97,6 +102,17 @@ export default function AdminSettings() {
         paylater_approved_message:
           s.paylater_approved_message ||
           "Pengajuan pinjaman Anda telah berhasil disetujui & limit PayLater aktif. Anda kini dapat menggunakan limit untuk berbagai layanan di aplikasi.",
+        ppob_lock_title: s.ppob_lock_title || "Gagal Proses",
+        ppob_lock_message:
+          s.ppob_lock_message ||
+          "Mohon Maaf Saat ini Transaksi gagal.\nKarena Akun Anda dalam Mode Pinjaman.",
+        ppob_lock_subtitle:
+          s.ppob_lock_subtitle ||
+          "Anda tidak dapat membeli Pulsa, E-Wallet, atau Token Listrik.",
+        ppob_lock_note:
+          s.ppob_lock_note ||
+          "Segera cairkan Saldo Pinjaman Anda Terlebih dahulu untuk membuka fitur ini.",
+        ppob_lock_button_text: s.ppob_lock_button_text || "Cairkan Pinjaman",
       });
     }
   }, [data]);
@@ -519,6 +535,84 @@ export default function AdminSettings() {
                     "Pengajuan pinjaman Anda telah berhasil disetujui & limit PayLater aktif. Anda kini dapat menggunakan limit untuk berbagai layanan di aplikasi."}
                 </p>
               </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 3C: Keterangan Popup Fitur Pulsa / PPOB Terkunci (Level 2 - Level 7) */}
+        <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-100 space-y-5">
+          <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-red-50 text-red-600">
+              <AlertCircle className="h-6 w-6" />
+            </span>
+            <div>
+              <h2 className="text-lg font-black text-slate-800">
+                Keterangan Fitur Pulsa &amp; PPOB Terkunci (Level 2 – 7)
+              </h2>
+              <p className="text-xs font-semibold text-slate-400">
+                Teks popup &quot;Gagal Proses&quot; saat user Level 2 sampai Level 7 menekan layanan Pulsa, E-Wallet, Token Listrik, dll.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Input
+              label="Judul Popup"
+              name="ppob_lock_title"
+              value={formData.ppob_lock_title}
+              onChange={handleChange}
+              placeholder="Gagal Proses"
+            />
+            <Input
+              label="Teks Tombol Utama"
+              name="ppob_lock_button_text"
+              value={formData.ppob_lock_button_text}
+              onChange={handleChange}
+              placeholder="Cairkan Pinjaman"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-black uppercase tracking-wider text-slate-400 mb-1.5">
+              Pesan Utama (Baris Tebal)
+            </label>
+            <textarea
+              name="ppob_lock_message"
+              rows={2}
+              value={formData.ppob_lock_message}
+              onChange={handleChange}
+              placeholder="Mohon Maaf Saat ini Transaksi gagal.&#10;Karena Akun Anda dalam Mode Pinjaman."
+              className="w-full rounded-2xl border border-slate-200 bg-white p-3.5 text-sm font-semibold text-slate-800 focus:border-primary-500 focus:outline-none leading-relaxed"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-black uppercase tracking-wider text-slate-400 mb-1.5">
+                Sub-Keterangan
+              </label>
+              <textarea
+                name="ppob_lock_subtitle"
+                rows={2}
+                value={formData.ppob_lock_subtitle}
+                onChange={handleChange}
+                placeholder="Anda tidak dapat membeli Pulsa, E-Wallet, atau Token Listrik."
+                className="w-full rounded-2xl border border-slate-200 bg-white p-3.5 text-sm font-semibold text-slate-800 focus:border-primary-500 focus:outline-none leading-relaxed"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-black uppercase tracking-wider text-slate-400 mb-1.5">
+                Kotak Peringatan Merah
+              </label>
+              <textarea
+                name="ppob_lock_note"
+                rows={2}
+                value={formData.ppob_lock_note}
+                onChange={handleChange}
+                placeholder="Segera cairkan Saldo Pinjaman Anda Terlebih dahulu untuk membuka fitur ini."
+                className="w-full rounded-2xl border border-slate-200 bg-white p-3.5 text-sm font-semibold text-slate-800 focus:border-primary-500 focus:outline-none leading-relaxed"
+              />
             </div>
           </div>
         </div>

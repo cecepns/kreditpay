@@ -1876,6 +1876,11 @@ app.put("/api/admin/settings", adminOnly, wrap(async (req, res) => {
     "paylater_approved_badge",
     "paylater_approved_title",
     "paylater_approved_message",
+    "ppob_lock_title",
+    "ppob_lock_message",
+    "ppob_lock_subtitle",
+    "ppob_lock_note",
+    "ppob_lock_button_text",
   ];
   for (const key of allowed) {
     if (body[key] !== undefined) {

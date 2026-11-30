@@ -160,6 +160,7 @@ export default function LevelLockModal({
   activeLevel = 4,
   user = {},
   levelConfigs = [],
+  publicSettings = {},
   onClose,
   onTopUp,
   onAction,
@@ -817,7 +818,9 @@ export default function LevelLockModal({
             </svg>
           </div>
 
-          <h3 className="text-2xl font-black text-slate-900">Gagal Proses</h3>
+          <h3 className="text-2xl font-black text-slate-900">
+            {publicSettings?.ppob_lock_title || "Gagal Proses"}
+          </h3>
 
           <div className="mt-4 rounded-3xl border border-red-100 bg-red-50/70 p-5 text-center space-y-3">
             <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-red-100 text-red-500">
@@ -827,17 +830,19 @@ export default function LevelLockModal({
               </svg>
             </div>
 
-            <p className="text-xs sm:text-sm font-black text-slate-800 leading-snug">
-              Mohon Maaf Saat ini Transaksi gagal.<br />
-              Karena Akun Anda dalam <span className="text-red-600">Mode Pinjaman</span>.
+            <p className="text-xs sm:text-sm font-black text-slate-800 leading-snug whitespace-pre-line">
+              {publicSettings?.ppob_lock_message ||
+                "Mohon Maaf Saat ini Transaksi gagal.\nKarena Akun Anda dalam Mode Pinjaman."}
             </p>
 
-            <p className="text-xs font-semibold text-slate-500">
-              Anda tidak dapat membeli Pulsa, E-Wallet, atau Token Listrik.
+            <p className="text-xs font-semibold text-slate-500 whitespace-pre-line">
+              {publicSettings?.ppob_lock_subtitle ||
+                "Anda tidak dapat membeli Pulsa, E-Wallet, atau Token Listrik."}
             </p>
 
-            <div className="rounded-2xl border border-red-200/80 bg-white/90 p-3 text-xs font-bold leading-relaxed text-red-600 shadow-sm">
-              Segera cairkan Saldo Pinjaman Anda Terlebih dahulu untuk membuka fitur ini.
+            <div className="rounded-2xl border border-red-200/80 bg-white/90 p-3 text-xs font-bold leading-relaxed text-red-600 shadow-sm whitespace-pre-line">
+              {publicSettings?.ppob_lock_note ||
+                "Segera cairkan Saldo Pinjaman Anda Terlebih dahulu untuk membuka fitur ini."}
             </div>
           </div>
 
@@ -854,7 +859,7 @@ export default function LevelLockModal({
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-700 py-4 text-base font-black text-white shadow-lg shadow-primary-700/30 transition hover:bg-primary-800 active:scale-[0.98]"
           >
             <Banknote className="h-5 w-5" />
-            Cairkan Pinjaman
+            {publicSettings?.ppob_lock_button_text || "Cairkan Pinjaman"}
           </button>
 
           <button

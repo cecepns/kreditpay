@@ -6,7 +6,7 @@ import Button from "@/components/ui/Button";
 import { post } from "@/utils/request";
 
 /** Modal form generik untuk Top Up, Transfer, dan pembayaran layanan. */
-export default function ActionModal({ config, onClose, onDone }) {
+export default function ActionModal({ config, onClose, onDone, onInterceptSubmit }) {
   const [values, setValues] = useState(config.initial);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
@@ -20,6 +20,12 @@ export default function ActionModal({ config, onClose, onDone }) {
     });
     setErrors(errs);
     if (Object.keys(errs).length) return;
+
+    if (onInterceptSubmit) {
+      onInterceptSubmit(values);
+      onClose();
+      return;
+    }
 
     setLoading(true);
     try {

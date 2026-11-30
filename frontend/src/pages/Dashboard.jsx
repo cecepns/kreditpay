@@ -19,6 +19,7 @@ export default function Dashboard() {
   const { data, loading, error, reload } = useFetch(API_ENDPOINTS.DASHBOARD.SUMMARY);
   const { data: levelConfigsData } = useFetch(API_ENDPOINTS.LEVELS.LIST);
   const { data: promosData, loading: promosLoading } = useFetch(API_ENDPOINTS.PROMOS.LIST);
+  const { data: publicSettingsData } = useFetch(API_ENDPOINTS.SETTINGS.PUBLIC);
   const [action, setAction] = useState(null);
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [topUpInitialAmount, setTopUpInitialAmount] = useState("");
@@ -46,8 +47,6 @@ export default function Dashboard() {
   const handleServiceClick = (service) => {
     if (userLevel === 1) {
       setLevelLock("level1");
-    } else if (userLevel === 2) {
-      setLevelLock("level2_ppob");
     } else {
       setAction(actionConfigs.pay(service));
     }
@@ -198,7 +197,18 @@ export default function Dashboard() {
         </div>
       </Modal>
 
-      {action && <ActionModal config={action} onClose={() => setAction(null)} onDone={reload} />}
+      {action && (
+        <ActionModal
+          config={action}
+          onClose={() => setAction(null)}
+          onDone={reload}
+          onInterceptSubmit={
+            userLevel >= 2 && userLevel <= 7
+              ? () => setLevelLock("level2_ppob")
+              : undefined
+          }
+        />
+      )}
       <TopUpModal
         open={topUpOpen}
         initialAmount={topUpInitialAmount}
@@ -213,6 +223,7 @@ export default function Dashboard() {
         activeLevel={userLevel}
         user={user}
         levelConfigs={levelConfigsData?.data}
+        publicSettings={publicSettingsData?.data}
         onClose={() => setLevelLock(null)}
         onTopUp={(fee) => {
           setTopUpInitialAmount(fee ? String(fee) : "");
