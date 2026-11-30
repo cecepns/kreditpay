@@ -4,6 +4,7 @@ export default function LoadingTransition({
   title = "Memproses...",
   subtitle = "Mohon tunggu sebentar selagi sistem menyiapkan data Anda.",
   progressKey = "loading",
+  durationMs = 5000,
 }) {
   return (
     <div className="py-10 px-2 text-center space-y-5">
@@ -29,6 +30,7 @@ export default function LoadingTransition({
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 p-0.5">
           <div
             key={progressKey}
+            style={durationMs !== 5000 ? { animationDuration: `${durationMs}ms` } : undefined}
             className="animate-progress-5s h-full rounded-full bg-gradient-to-r from-primary-600 via-primary-500 to-[#00D1B2]"
           />
         </div>

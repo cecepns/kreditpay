@@ -1,0 +1,124 @@
+import { useEffect, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
+import { formatRupiah } from "@/utils/format";
+
+/** Logo badge merah bergaya Live Streaming (sesuai referensi desain). */
+function LiveBadgeLogo() {
+  return (
+    <svg
+      viewBox="0 0 185 68"
+      className="h-9 w-auto shrink-0 drop-shadow-xs select-none"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-label="LIVE PENCAIRAN"
+    >
+      {/* Top white skewed banner: LIVE */}
+      <path
+        d="M36 9 L144 9 L136 33 L36 33 Z"
+        fill="#FFFFFF"
+        stroke="#1E293B"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+      <text
+        x="86"
+        y="26"
+        textAnchor="middle"
+        fill="#EF2323"
+        fontSize="18"
+        fontWeight="900"
+        fontStyle="italic"
+        fontFamily="system-ui, -apple-system, sans-serif"
+      >
+        LIVE
+      </text>
+
+      {/* Bottom red skewed banner: PENCAIRAN */}
+      <path
+        d="M36 33 L166 33 L176 57 L36 57 Z"
+        fill="#EF2323"
+        stroke="#1E293B"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+      <text
+        x="109"
+        y="49.5"
+        textAnchor="middle"
+        fill="#FFFFFF"
+        fontSize="13.5"
+        fontWeight="900"
+        fontFamily="system-ui, -apple-system, sans-serif"
+        letterSpacing="0.4"
+      >
+        PENCAIRAN
+      </text>
+
+      {/* Left red circle with white play triangle */}
+      <circle
+        cx="32"
+        cy="34"
+        r="26"
+        fill="#EF2323"
+        stroke="#1E293B"
+        strokeWidth="3.5"
+      />
+      <polygon points="24,20 46,34 24,48" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+/** Ticker Live Pencairan dana di Beranda user. */
+export default function LiveDisbursementBar({ items = [], loading = false }) {
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    setIndex(0);
+    if (!Array.isArray(items) || items.length <= 1) return undefined;
+    const timer = setInterval(() => {
+      setIndex((prev) => (prev + 1) % items.length);
+    }, 3500);
+    return () => clearInterval(timer);
+  }, [items]);
+
+  if (loading) {
+    return (
+      <div className="h-16 animate-pulse rounded-2xl bg-white shadow-sm ring-1 ring-slate-100" />
+    );
+  }
+
+  if (!Array.isArray(items) || items.length === 0) {
+    return null;
+  }
+
+  const current = items[index % items.length];
+
+  return (
+    <section
+      aria-label="Live Pencairan"
+      className="flex items-center justify-between gap-3 rounded-2xl bg-white px-3.5 py-2.5 shadow-sm ring-1 ring-slate-100"
+    >
+      <div className="flex items-center gap-2.5 min-w-0">
+        <LiveBadgeLogo />
+      </div>
+
+      <div
+        key={`${current.id}-${index}`}
+        className="min-w-0 flex-1 text-right animate-in fade-in slide-in-from-bottom-1 duration-300"
+      >
+        <div className="flex items-center justify-end gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-ping shrink-0" />
+          <p className="truncate text-xs sm:text-sm font-extrabold text-slate-800">
+            {current.name}
+          </p>
+        </div>
+        <div className="flex items-center justify-end gap-1 mt-0.5">
+          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+          <p className="text-xs sm:text-sm font-black text-emerald-600 tabular-nums">
+            {formatRupiah(current.amount)}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}

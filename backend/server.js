@@ -397,6 +397,15 @@ const uploadChat = multer({
   fileFilter: (req, file, cb) => (MIME_EXT[file.mimetype] ? cb(null, true) : cb(new Error("INVALID_FILE"))),
 });
 
+const uploadPromo = multer({
+  storage: multer.diskStorage({
+    destination: UPLOAD_DIR,
+    filename: (req, file, cb) => cb(null, `promo-${Date.now()}${MIME_EXT[file.mimetype] || ".jpg"}`),
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => (MIME_EXT[file.mimetype] ? cb(null, true) : cb(new Error("INVALID_FILE"))),
+});
+
 /* ───────────── App ───────────── */
 const app = express();
 app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",") : true }));
@@ -1726,7 +1735,8 @@ app.put("/api/admin/transactions/:id/status", adminOnly, wrap(async (req, res) =
   ok(res, null, { message: `Status transaksi berhasil diubah ke ${status}` });
 }));
 
-function parsePromo(b) {
+function parsePromo(b = {}, uploadedFile = null, existingImage = null) {
+  const promo_type = b.promo_type === "image" ? "image" : "card";
   const tag = clean(b.tag, 50).toUpperCase();
   const title = clean(b.title, 255);
   const description = clean(b.description, 1000);
@@ -1734,12 +1744,31 @@ function parsePromo(b) {
   const link_url = clean(b.link_url, 255);
   const is_active = b.is_active === 0 || b.is_active === false || b.is_active === "0" ? 0 : 1;
   const sort_order = parseInt(b.sort_order) || 0;
+  const image = uploadedFile ? `/uploads/${uploadedFile.filename}` : clean(b.existing_image || existingImage, 255) || null;
 
-  if (!tag) return { error: "Tag promo wajib diisi (contoh: FOOD, PAYLATER, PULSA)" };
-  if (!title) return { error: "Judul promo wajib diisi" };
+  if (promo_type === "card") {
+    if (!tag) return { error: "Tag promo wajib diisi (contoh: FOOD, PAYLATER, PULSA)" };
+    if (!title) return { error: "Judul promo wajib diisi" };
+  } else if (!image) {
+    return { error: "Gambar promo wajib diupload" };
+  }
 
   return {
-    data: { tag, title, description, style, link_url, is_active, sort_order },
+    data: { promo_type, tag, title, description, style, image, link_url, is_active, sort_order },
+  };
+}
+
+function parseLiveDisbursement(b = {}) {
+  const name = clean(b.name, 100);
+  const amount = amountOf(b.amount);
+  const is_active = b.is_active === 0 || b.is_active === false || b.is_active === "0" ? 0 : 1;
+  const sort_order = parseInt(b.sort_order) || 0;
+
+  if (!name) return { error: "Nama penerima pencairan wajib diisi" };
+  if (!amount || amount <= 0) return { error: "Nominal pencairan harus lebih dari 0" };
+
+  return {
+    data: { name, amount, is_active, sort_order },
   };
 }
 
@@ -1755,10 +1784,15 @@ function formatWhatsAppUrl(number, message = "") {
 
 /* ── Promos (Public / User) ── */
 app.get("/api/promos", wrap(async (req, res) => {
-  const [rows] = await db.query(
-    "SELECT id, tag, title, description, style, link_url, is_active, sort_order, created_at FROM promos WHERE is_active = 1 ORDER BY sort_order ASC, id ASC"
+  const [[modeRow]] = await db.query(
+    "SELECT setting_value FROM app_settings WHERE setting_key = 'promo_display_mode' LIMIT 1"
   );
-  ok(res, rows);
+  const mode = modeRow?.setting_value === "image" ? "image" : "card";
+  const [rows] = await db.query(
+    "SELECT id, promo_type, tag, title, description, style, image, link_url, is_active, sort_order, created_at FROM promos WHERE is_active = 1 AND promo_type = ? ORDER BY sort_order ASC, id ASC",
+    [mode]
+  );
+  ok(res, rows, { mode });
 }));
 
 /* ── Admin: Promos ── */
@@ -1769,28 +1803,29 @@ app.get("/api/admin/promos", adminOnly, wrap((req, res) =>
     searchCols: ["tag", "title", "description"],
     sortable: { sort_order: "sort_order", created_at: "created_at", id: "id", title: "title" },
     defaultSort: "sort_order",
-    filters: { is_active: "is_active" },
+    filters: { is_active: "is_active", promo_type: "promo_type" },
   })
 ));
 
-app.post("/api/admin/promos", adminOnly, wrap(async (req, res) => {
-  const { error, data } = parsePromo(req.body);
+app.post("/api/admin/promos", adminOnly, uploadPromo.single("image"), wrap(async (req, res) => {
+  const { error, data } = parsePromo(req.body, req.file);
   if (error) return fail(res, 400, error);
   const [result] = await db.query(
-    "INSERT INTO promos (tag, title, description, style, link_url, is_active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)",
-    [data.tag, data.title, data.description, data.style, data.link_url, data.is_active, data.sort_order]
+    "INSERT INTO promos (promo_type, tag, title, description, style, image, link_url, is_active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [data.promo_type, data.tag, data.title, data.description, data.style, data.image, data.link_url, data.is_active, data.sort_order]
   );
   ok(res, { id: result.insertId, ...data }, { message: "Promo berhasil ditambahkan" }, 201);
 }));
 
-app.put("/api/admin/promos/:id", adminOnly, wrap(async (req, res) => {
-  const { error, data } = parsePromo(req.body);
+app.put("/api/admin/promos/:id", adminOnly, uploadPromo.single("image"), wrap(async (req, res) => {
+  const [[existing]] = await db.query("SELECT image FROM promos WHERE id=?", [req.params.id]);
+  if (!existing) return fail(res, 404, "Promo tidak ditemukan");
+  const { error, data } = parsePromo(req.body, req.file, existing.image);
   if (error) return fail(res, 400, error);
-  const [result] = await db.query(
-    "UPDATE promos SET tag=?, title=?, description=?, style=?, link_url=?, is_active=?, sort_order=? WHERE id=?",
-    [data.tag, data.title, data.description, data.style, data.link_url, data.is_active, data.sort_order, req.params.id]
+  await db.query(
+    "UPDATE promos SET promo_type=?, tag=?, title=?, description=?, style=?, image=?, link_url=?, is_active=?, sort_order=? WHERE id=?",
+    [data.promo_type, data.tag, data.title, data.description, data.style, data.image, data.link_url, data.is_active, data.sort_order, req.params.id]
   );
-  if (!result.affectedRows) return fail(res, 404, "Promo tidak ditemukan");
   ok(res, { id: Number(req.params.id), ...data }, { message: "Promo berhasil diperbarui" });
 }));
 
@@ -1798,6 +1833,57 @@ app.delete("/api/admin/promos/:id", adminOnly, wrap(async (req, res) => {
   const [result] = await db.query("DELETE FROM promos WHERE id=?", [req.params.id]);
   if (!result.affectedRows) return fail(res, 404, "Promo tidak ditemukan");
   ok(res, null, { message: "Promo berhasil dihapus" });
+}));
+
+/* ── Live Disbursements (Public / User & Admin) ── */
+app.get("/api/live-disbursements", wrap(async (req, res) => {
+  const [[enabledRow]] = await db.query(
+    "SELECT setting_value FROM app_settings WHERE setting_key = 'live_disbursements_enabled' LIMIT 1"
+  );
+  const enabled = enabledRow ? String(enabledRow.setting_value) !== "0" : true;
+  if (!enabled) return ok(res, [], { enabled: false });
+  const [rows] = await db.query(
+    "SELECT id, name, amount, sort_order, created_at FROM live_disbursements WHERE is_active = 1 ORDER BY sort_order ASC, id ASC"
+  );
+  ok(res, rows, { enabled: true });
+}));
+
+app.get("/api/admin/live-disbursements", adminOnly, wrap((req, res) =>
+  paginate(req, res, {
+    from: "live_disbursements",
+    select: "*",
+    searchCols: ["name"],
+    sortable: { sort_order: "sort_order", created_at: "created_at", id: "id", amount: "amount" },
+    defaultSort: "sort_order",
+    filters: { is_active: "is_active" },
+  })
+));
+
+app.post("/api/admin/live-disbursements", adminOnly, wrap(async (req, res) => {
+  const { error, data } = parseLiveDisbursement(req.body);
+  if (error) return fail(res, 400, error);
+  const [result] = await db.query(
+    "INSERT INTO live_disbursements (name, amount, is_active, sort_order) VALUES (?, ?, ?, ?)",
+    [data.name, data.amount, data.is_active, data.sort_order]
+  );
+  ok(res, { id: result.insertId, ...data }, { message: "Data Live Pencairan berhasil ditambahkan" }, 201);
+}));
+
+app.put("/api/admin/live-disbursements/:id", adminOnly, wrap(async (req, res) => {
+  const { error, data } = parseLiveDisbursement(req.body);
+  if (error) return fail(res, 400, error);
+  const [result] = await db.query(
+    "UPDATE live_disbursements SET name=?, amount=?, is_active=?, sort_order=? WHERE id=?",
+    [data.name, data.amount, data.is_active, data.sort_order, req.params.id]
+  );
+  if (!result.affectedRows) return fail(res, 404, "Data Live Pencairan tidak ditemukan");
+  ok(res, { id: Number(req.params.id), ...data }, { message: "Data Live Pencairan berhasil diperbarui" });
+}));
+
+app.delete("/api/admin/live-disbursements/:id", adminOnly, wrap(async (req, res) => {
+  const [result] = await db.query("DELETE FROM live_disbursements WHERE id=?", [req.params.id]);
+  if (!result.affectedRows) return fail(res, 404, "Data Live Pencairan tidak ditemukan");
+  ok(res, null, { message: "Data Live Pencairan berhasil dihapus" });
 }));
 
 /* ── App Settings (Public & Admin) ── */
@@ -1881,6 +1967,8 @@ app.put("/api/admin/settings", adminOnly, wrap(async (req, res) => {
     "ppob_lock_subtitle",
     "ppob_lock_note",
     "ppob_lock_button_text",
+    "promo_display_mode",
+    "live_disbursements_enabled",
   ];
   for (const key of allowed) {
     if (body[key] !== undefined) {
@@ -2853,19 +2941,29 @@ async function initDb() {
     await db.query(`
       CREATE TABLE IF NOT EXISTS promos (
         id INT AUTO_INCREMENT PRIMARY KEY,
+        promo_type ENUM('card','image') NOT NULL DEFAULT 'card',
         tag VARCHAR(50) NOT NULL,
         title VARCHAR(255) NOT NULL,
         description TEXT NULL,
         style VARCHAR(100) NOT NULL DEFAULT 'from-emerald-500 to-accent-500',
+        image VARCHAR(255) NULL,
         link_url VARCHAR(255) NULL,
         is_active TINYINT(1) NOT NULL DEFAULT 1,
         sort_order INT NOT NULL DEFAULT 0,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_promo_type (promo_type),
         INDEX idx_promo_active (is_active),
         INDEX idx_promo_sort (sort_order)
       ) ENGINE=InnoDB;
     `);
+    const promoAlters = [
+      "ALTER TABLE promos ADD COLUMN promo_type ENUM('card','image') NOT NULL DEFAULT 'card' AFTER id",
+      "ALTER TABLE promos ADD COLUMN image VARCHAR(255) NULL AFTER style",
+    ];
+    for (const sql of promoAlters) {
+      try { await db.query(sql); } catch {}
+    }
 
     const [[{ count: promoCount }]] = await db.query("SELECT COUNT(*) AS count FROM promos");
     if (promoCount === 0) {
@@ -2876,6 +2974,33 @@ async function initDb() {
         ('PULSA', 'Cashback 10% isi pulsa pertama', 'Dapatkan cashback langsung ke saldo utama akun Anda.', 'from-rose-500 to-orange-400', 1, 3)
       `);
       console.log("Seeded initial promos");
+    }
+
+    /* ── Live Disbursements Table & Seeding ── */
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS live_disbursements (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(100) NOT NULL,
+        amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+        is_active TINYINT(1) NOT NULL DEFAULT 1,
+        sort_order INT NOT NULL DEFAULT 0,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_ld_active (is_active),
+        INDEX idx_ld_sort (sort_order)
+      ) ENGINE=InnoDB;
+    `);
+    const [[{ count: ldCount }]] = await db.query("SELECT COUNT(*) AS count FROM live_disbursements");
+    if (ldCount === 0) {
+      await db.query(`
+        INSERT INTO live_disbursements (name, amount, is_active, sort_order) VALUES
+        ('Agus Laxxxx', 50000000, 1, 1),
+        ('Siti Rahxxxx', 25000000, 1, 2),
+        ('Budi Sanxxxx', 75000000, 1, 3),
+        ('Dewi Lesxxxx', 30000000, 1, 4),
+        ('Rizki Prxxxx', 100000000, 1, 5)
+      `);
+      console.log("Seeded initial live disbursements");
     }
 
     /* ── App Settings Table & Seeding ── */

@@ -29,6 +29,9 @@ export const API_ENDPOINTS = {
   PROMOS: {
     LIST: "/promos",
   },
+  LIVE_DISBURSEMENTS: {
+    LIST: "/live-disbursements",
+  },
   SETTINGS: {
     PUBLIC: "/settings/public",
     WEB_URL: "/settings/web-url",
@@ -84,6 +87,11 @@ export const API_ENDPOINTS = {
       LIST: "/admin/promos",
       CREATE: "/admin/promos",
       DETAIL: (id) => `/admin/promos/${id}`,
+    },
+    LIVE_DISBURSEMENTS: {
+      LIST: "/admin/live-disbursements",
+      CREATE: "/admin/live-disbursements",
+      DETAIL: (id) => `/admin/live-disbursements/${id}`,
     },
     SETTINGS: {
       GET: "/admin/settings",

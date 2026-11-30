@@ -154,6 +154,16 @@ export default function AdminDashboard() {
           </Link>
 
           <Link
+            to="/admin/live-disbursements"
+            className="group flex flex-col items-center justify-center rounded-3xl bg-white p-5 text-center shadow-sm ring-1 ring-slate-100 transition hover:shadow-md hover:ring-primary-300"
+          >
+            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-rose-50 text-rose-600 transition group-hover:scale-110">
+              <Radio className="h-7 w-7" />
+            </span>
+            <p className="mt-3 text-xs font-extrabold text-slate-800">Live Pencairan</p>
+          </Link>
+
+          <Link
             to="/admin/levels"
             className="group flex flex-col items-center justify-center rounded-3xl bg-white p-5 text-center shadow-sm ring-1 ring-slate-100 transition hover:shadow-md hover:ring-primary-300"
           >

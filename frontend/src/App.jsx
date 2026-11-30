@@ -20,6 +20,7 @@ import AdminPayLater from "@/pages/admin/AdminPayLater";
 import AdminNotifications from "@/pages/admin/AdminNotifications";
 import AdminTransactions from "@/pages/admin/AdminTransactions";
 import AdminPromos from "@/pages/admin/AdminPromos";
+import AdminLiveDisbursements from "@/pages/admin/AdminLiveDisbursements";
 import AdminSettings from "@/pages/admin/AdminSettings";
 import AdminChat from "@/pages/admin/AdminChat";
 import { API_ENDPOINTS } from "@/utils/endpoints";
@@ -94,6 +95,7 @@ export default function App() {
         <Route path="transactions" element={<AdminTransactions />} />
         <Route path="notifications" element={<AdminNotifications />} />
         <Route path="promos" element={<AdminPromos />} />
+        <Route path="live-disbursements" element={<AdminLiveDisbursements />} />
         <Route path="settings" element={<AdminSettings />} />
       </Route>
 
