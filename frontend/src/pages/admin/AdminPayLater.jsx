@@ -11,6 +11,30 @@ import { API_ENDPOINTS } from "@/utils/endpoints";
 import { put, post } from "@/utils/request";
 import { formatDateTime, formatRupiah, digitsOnly, fileUrl } from "@/utils/format";
 
+function PdfActionButton({ loading, disabled, onClick, className = "" }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled || loading}
+      title="Download Formulir Verifikasi PDF Lengkap"
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-extrabold text-rose-700 transition hover:bg-rose-100 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap ${className}`}
+    >
+      {loading ? (
+        <Loader2 className="h-4 w-4 animate-spin text-rose-600 shrink-0" />
+      ) : (
+        <span className="inline-flex items-center gap-1 shrink-0">
+          <FileText className="h-4 w-4 text-rose-600" />
+          <span className="rounded bg-rose-600 px-1 py-0.5 text-[9px] font-black leading-none tracking-tight text-white">
+            PDF
+          </span>
+        </span>
+      )}
+      <span>{loading ? "Membuat PDF..." : "PDF Lengkap"}</span>
+    </button>
+  );
+}
+
 export default function AdminPayLater() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -24,6 +48,7 @@ export default function AdminPayLater() {
   const [selectedApp, setSelectedApp] = useState(null);
   const [approvedLimit, setApprovedLimit] = useState(50000000);
   const [processing, setProcessing] = useState(false);
+  const [exportingId, setExportingId] = useState(null);
 
   // Bulk Approval States
   const [selectedIds, setSelectedIds] = useState([]);
@@ -103,6 +128,21 @@ export default function AdminPayLater() {
       toast.error(err.message || "Gagal mengubah status pengajuan");
     } finally {
       setProcessing(false);
+    }
+  };
+
+  const handleDownloadPdf = async (item) => {
+    if (!item || exportingId) return;
+    setExportingId(item.id);
+    const toastId = toast.loading("Menyiapkan PDF lengkap beserta lampiran...");
+    try {
+      const { generatePayLaterPdf } = await import("@/utils/paylaterPdf");
+      const filename = await generatePayLaterPdf(item);
+      toast.success(`Berhasil mengunduh ${filename}`, { id: toastId });
+    } catch (err) {
+      toast.error(err?.message || "Gagal membuat PDF pengajuan", { id: toastId });
+    } finally {
+      setExportingId(null);
     }
   };
 
@@ -338,23 +378,30 @@ export default function AdminPayLater() {
                     </div>
 
                     {/* Footer Kartu: Tanggal Pengajuan & Tombol Verifikasi */}
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pt-2.5 border-t border-slate-100 gap-2.5">
                       <p className="text-[11px] font-semibold text-slate-400">
                         {formatDateTime(item.created_at)}
                       </p>
 
-                      <Button
-                        size="sm"
-                        variant="soft"
-                        icon={Eye}
-                        onClick={() => {
-                          setSelectedApp(item);
-                          setApprovedLimit(item.requested_amount > 0 ? Number(item.requested_amount) : 50000000);
-                        }}
-                        className="font-bold"
-                      >
-                        Detail Verifikasi
-                      </Button>
+                      <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
+                        <PdfActionButton
+                          loading={exportingId === item.id}
+                          disabled={Boolean(exportingId && exportingId !== item.id)}
+                          onClick={() => handleDownloadPdf(item)}
+                        />
+                        <Button
+                          size="sm"
+                          variant="soft"
+                          icon={Eye}
+                          onClick={() => {
+                            setSelectedApp(item);
+                            setApprovedLimit(item.requested_amount > 0 ? Number(item.requested_amount) : 50000000);
+                          }}
+                          className="!px-3 !py-2 !rounded-xl text-xs font-bold whitespace-nowrap"
+                        >
+                          Detail Verifikasi
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -438,17 +485,25 @@ export default function AdminPayLater() {
                         </span>
                       </td>
                       <td className="py-3.5 text-right pr-2">
-                        <Button
-                          size="sm"
-                          variant="soft"
-                          icon={Eye}
-                          onClick={() => {
-                            setSelectedApp(item);
-                            setApprovedLimit(item.requested_amount > 0 ? Number(item.requested_amount) : 50000000);
-                          }}
-                        >
-                          Detail
-                        </Button>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <PdfActionButton
+                            loading={exportingId === item.id}
+                            disabled={Boolean(exportingId && exportingId !== item.id)}
+                            onClick={() => handleDownloadPdf(item)}
+                          />
+                          <Button
+                            size="sm"
+                            variant="soft"
+                            icon={Eye}
+                            onClick={() => {
+                              setSelectedApp(item);
+                              setApprovedLimit(item.requested_amount > 0 ? Number(item.requested_amount) : 50000000);
+                            }}
+                            className="!px-3 !py-2 !rounded-xl text-xs"
+                          >
+                            Detail
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -820,7 +875,13 @@ export default function AdminPayLater() {
             )}
 
             {/* Tombol Aksi */}
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <PdfActionButton
+                loading={exportingId === selectedApp.id}
+                disabled={Boolean(exportingId && exportingId !== selectedApp.id)}
+                onClick={() => handleDownloadPdf(selectedApp)}
+                className="sm:mr-auto"
+              />
               <Button type="button" variant="ghost" onClick={() => setSelectedApp(null)}>
                 Tutup
               </Button>
