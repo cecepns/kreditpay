@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { formatRupiah } from "@/utils/format";
 
@@ -7,7 +6,7 @@ function LiveBadgeLogo() {
   return (
     <svg
       viewBox="0 0 185 68"
-      className="h-9 w-auto shrink-0 drop-shadow-xs select-none"
+      className="h-8 sm:h-9 w-auto shrink-0 drop-shadow-xs select-none"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-label="LIVE PENCAIRAN"
@@ -68,22 +67,11 @@ function LiveBadgeLogo() {
   );
 }
 
-/** Ticker Live Pencairan dana di Beranda user. */
+/** Ticker Live Pencairan dana memanjang ke samping (marquee) di Beranda user. */
 export default function LiveDisbursementBar({ items = [], loading = false }) {
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    setIndex(0);
-    if (!Array.isArray(items) || items.length <= 1) return undefined;
-    const timer = setInterval(() => {
-      setIndex((prev) => (prev + 1) % items.length);
-    }, 3500);
-    return () => clearInterval(timer);
-  }, [items]);
-
   if (loading) {
     return (
-      <div className="h-16 animate-pulse rounded-2xl bg-white shadow-sm ring-1 ring-slate-100" />
+      <div className="h-14 animate-pulse rounded-2xl bg-white shadow-sm ring-1 ring-slate-100" />
     );
   }
 
@@ -91,32 +79,37 @@ export default function LiveDisbursementBar({ items = [], loading = false }) {
     return null;
   }
 
-  const current = items[index % items.length];
+  // Duplikasi 2x agar loop marquee mulus tanpa jeda
+  const trackItems = [...items, ...items];
+  const durationSec = Math.max(14, items.length * 4.5);
 
   return (
     <section
       aria-label="Live Pencairan"
-      className="flex items-center justify-between gap-3 rounded-2xl bg-white px-3.5 py-2.5 shadow-sm ring-1 ring-slate-100"
+      className="flex items-center gap-2.5 rounded-2xl bg-white px-3 py-2.5 shadow-sm ring-1 ring-slate-100 overflow-hidden"
     >
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="shrink-0 pr-2 border-r border-slate-100">
         <LiveBadgeLogo />
       </div>
 
-      <div
-        key={`${current.id}-${index}`}
-        className="min-w-0 flex-1 text-right animate-in fade-in slide-in-from-bottom-1 duration-300"
-      >
-        <div className="flex items-center justify-end gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-ping shrink-0" />
-          <p className="truncate text-xs sm:text-sm font-extrabold text-slate-800">
-            {current.name}
-          </p>
-        </div>
-        <div className="flex items-center justify-end gap-1 mt-0.5">
-          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-          <p className="text-xs sm:text-sm font-black text-emerald-600 tabular-nums">
-            {formatRupiah(current.amount)}
-          </p>
+      <div className="relative min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
+        <div
+          style={{ animationDuration: `${durationSec}s` }}
+          className="animate-live-marquee flex w-max items-center gap-2.5 hover:[animation-play-state:paused]"
+        >
+          {trackItems.map((item, idx) => (
+            <div
+              key={`${item.id}-${idx}`}
+              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-slate-50 px-3 py-1.5 ring-1 ring-slate-100"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
+              <span className="text-xs font-extrabold text-slate-800">{item.name}</span>
+              <span className="inline-flex items-center gap-1 text-xs font-black text-emerald-600 tabular-nums">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                {formatRupiah(item.amount)}
+              </span>
+            </div>
+          ))}
         </div>
       </div>
     </section>
