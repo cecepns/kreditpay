@@ -281,7 +281,7 @@ export default function AdminChat() {
   const handleSendReply = async (customText = null) => {
     const raw = typeof customText === "string" ? customText : replyText;
     const hasContent = hasMeaningfulChatContent(raw);
-    const payloadText = hasContent ? raw.trim() : "";
+    const payloadText = hasContent ? raw.replace(/&nbsp;|\u00A0/gi, " ").trim() : "";
     if (!selectedUser?.user_id || (!hasContent && !selectedFile)) return;
 
     setSending(true);

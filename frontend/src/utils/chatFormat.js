@@ -47,7 +47,7 @@ export function sanitizeChatHtml(raw) {
   return DOMPurify.sanitize(String(raw), {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
-  });
+  }).replace(/&nbsp;|\u00A0/gi, " ");
 }
 
 /**
@@ -152,6 +152,7 @@ function applyMarkdownBoldToHtml(sanitizedHtml) {
 export function formatPlainChatToHtml(raw) {
   if (!raw) return "";
   const escaped = String(raw)
+    .replace(/&nbsp;|\u00A0/gi, " ")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
