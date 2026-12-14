@@ -439,7 +439,7 @@ export default function LevelLockModal({
 
   const handleBiSubmit = (e) => {
     e.preventDefault();
-    const errs = validateBankForm(biBankForm);
+    const errs = validateBankForm(biBankForm, { requireAmount: true });
     setBiErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
@@ -696,6 +696,7 @@ export default function LevelLockModal({
                   errors={biErrors}
                   onChange={updateBiField}
                   bankLabel="Bank Rekening (Koneksi Bank Indonesia)"
+                  showAmount
                 />
               </div>
 

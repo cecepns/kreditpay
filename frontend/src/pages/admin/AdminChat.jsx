@@ -1,6 +1,4 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
-import ReactQuill from "react-quill-new";
-import "react-quill-new/dist/quill.snow.css";
 import {
   Search,
   Send,
@@ -21,23 +19,12 @@ import { get, post, upload } from "@/utils/request";
 import { formatTime, formatRupiah, fileUrl } from "@/utils/format";
 import {
   hasMeaningfulChatContent,
-  isRichHtml,
-  sanitizeChatHtml,
+  normalizePastedHtml,
+  renderChatMessageHtml,
   stripChatHtml,
 } from "@/utils/chatFormat";
 import Button from "@/components/ui/Button";
 import { playChatNotificationSound } from "@/utils/sound";
-
-const QUILL_MODULES = {
-  toolbar: [
-    ["bold", "italic", "underline"],
-    [{ list: "ordered" }, { list: "bullet" }],
-    [{ indent: "-1" }, { indent: "+1" }],
-    ["clean"],
-  ],
-};
-
-const QUILL_FORMATS = ["bold", "italic", "underline", "list", "indent"];
 
 const QUICK_REPLIES = [
   "Halo kak, ada yang bisa kami bantu seputar akun Anda?",
@@ -65,6 +52,7 @@ export default function AdminChat() {
   const [sending, setSending] = useState(false);
 
   const fileInputRef = useRef(null);
+  const editorRef = useRef(null);
   const chatBodyRef = useRef(null);
   const messagesEndRef = useRef(null);
   const isNearBottomRef = useRef(true);
@@ -293,7 +281,7 @@ export default function AdminChat() {
   const handleSendReply = async (customText = null) => {
     const raw = typeof customText === "string" ? customText : replyText;
     const hasContent = hasMeaningfulChatContent(raw);
-    const messagePayload = hasContent ? raw.trim() : "";
+    const payloadText = hasContent ? raw.trim() : "";
     if (!selectedUser?.user_id || (!hasContent && !selectedFile)) return;
 
     setSending(true);
@@ -301,16 +289,19 @@ export default function AdminChat() {
       let res;
       if (selectedFile) {
         const form = new FormData();
-        form.append("message", messagePayload);
+        form.append("message", payloadText);
         form.append("attachment", selectedFile);
         res = await upload(API_ENDPOINTS.ADMIN.CHAT.MESSAGES(selectedUser.user_id), form);
       } else {
         res = await post(API_ENDPOINTS.ADMIN.CHAT.MESSAGES(selectedUser.user_id), {
-          message: messagePayload,
+          message: payloadText,
         });
       }
 
       setReplyText("");
+      if (editorRef.current) {
+        editorRef.current.innerHTML = "";
+      }
       handleRemoveFile();
       if (res.data) {
         seenIdsRef.current.add(res.data.id);
@@ -327,6 +318,39 @@ export default function AdminChat() {
       toast.error(err.message || "Gagal mengirim balasan");
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleEditorPaste = (e) => {
+    const html = e.clipboardData?.getData("text/html");
+    if (html) {
+      e.preventDefault();
+      const cleaned = normalizePastedHtml(html);
+      if (cleaned) {
+        document.execCommand("insertHTML", false, cleaned);
+        if (editorRef.current) {
+          const next = editorRef.current.innerHTML;
+          setReplyText(hasMeaningfulChatContent(next) ? next : "");
+        }
+      }
+      return;
+    }
+
+    const plain = e.clipboardData?.getData("text/plain");
+    if (plain !== undefined) {
+      e.preventDefault();
+      document.execCommand("insertText", false, plain);
+      if (editorRef.current) {
+        const next = editorRef.current.innerHTML;
+        setReplyText(hasMeaningfulChatContent(next) ? next : "");
+      }
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSendReply();
     }
   };
 
@@ -358,8 +382,8 @@ export default function AdminChat() {
       <div
         className={`w-full max-w-full overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-100 flex ${
           selectedUser
-            ? "h-[calc(100dvh-6.25rem)] lg:h-[78vh] min-h-[380px]"
-            : "h-[calc(100dvh-12.5rem)] lg:h-[78vh] min-h-[420px]"
+            ? "h-[calc(100dvh-5.75rem)] lg:h-[78vh] min-h-[220px]"
+            : "h-[calc(100dvh-12rem)] lg:h-[78vh] min-h-[300px]"
         } lg:min-h-[550px]`}
       >
         {/* Kolom Kiri: Daftar Pengguna */}
@@ -572,17 +596,14 @@ export default function AdminChat() {
                               {selectedUser.name}
                             </span>
                           )}
-                          {m.message &&
-                            (isRichHtml(m.message) ? (
-                              <div
-                                className="chat-rich-content"
-                                dangerouslySetInnerHTML={{ __html: sanitizeChatHtml(m.message) }}
-                              />
-                            ) : (
-                              <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-left">
-                                {m.message}
-                              </p>
-                            ))}
+                          {m.message && (
+                            <div
+                              className="chat-rich-content"
+                              dangerouslySetInnerHTML={{
+                                __html: renderChatMessageHtml(m.message),
+                              }}
+                            />
+                          )}
                           {m.attachment && (
                             <div className="mt-2 overflow-hidden rounded-xl">
                               <a
@@ -657,13 +678,13 @@ export default function AdminChat() {
                 </div>
               )}
 
-              {/* Input Form Reply (ReactQuill Rich Text) */}
+              {/* Input Form Reply */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   handleSendReply();
                 }}
-                className="w-full min-w-0 border-t border-slate-100 bg-white px-2.5 py-2.5 sm:p-3 flex flex-col gap-2 shrink-0"
+                className="w-full min-w-0 border-t border-slate-100 bg-white px-2.5 py-2.5 sm:p-3 flex items-end gap-1.5 sm:gap-2 shrink-0"
               >
                 <input
                   ref={fileInputRef}
@@ -672,39 +693,51 @@ export default function AdminChat() {
                   className="hidden"
                   onChange={handleFileSelect}
                 />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-primary-700 transition"
+                  title="Lampirkan Gambar"
+                >
+                  <ImagePlus className="h-5 w-5" />
+                </button>
 
-                <div className="chat-quill w-full min-w-0 rounded-2xl border border-slate-200 bg-white overflow-hidden focus-within:border-primary-600 transition">
-                  <ReactQuill
-                    theme="snow"
-                    value={replyText}
-                    onChange={setReplyText}
-                    modules={QUILL_MODULES}
-                    formats={QUILL_FORMATS}
-                    placeholder="Ketik balasan CS... (bisa bold, daftar angka/bullet, dan menjorok)"
+                <div className="min-w-0 flex-1">
+                  <div
+                    ref={editorRef}
+                    contentEditable
+                    suppressContentEditableWarning
+                    role="textbox"
+                    aria-multiline="true"
+                    data-placeholder="Ketik / tempel balasan CS..."
+                    onInput={(e) => {
+                      const html = e.currentTarget.innerHTML;
+                      setReplyText(hasMeaningfulChatContent(html) ? html : "");
+                    }}
+                    onPaste={handleEditorPaste}
+                    onKeyDown={handleKeyDown}
+                    onFocus={(e) => {
+                      const target = e.currentTarget;
+                      setTimeout(() => {
+                        target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                        if (chatBodyRef.current && isNearBottomRef.current) {
+                          chatBodyRef.current.scrollTop = chatBodyRef.current.scrollHeight;
+                        }
+                      }, 200);
+                    }}
+                    className="chat-rich-content w-full min-h-[42px] max-h-28 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50 px-3 sm:px-4 py-2.5 text-sm sm:text-xs font-semibold leading-relaxed text-slate-800 focus:border-primary-600 focus:bg-white focus:outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-slate-400 empty:before:pointer-events-none"
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-primary-700 transition"
-                    title="Lampirkan Gambar"
-                  >
-                    <ImagePlus className="h-4 w-4" />
-                    <span>Lampirkan Foto</span>
-                  </button>
-
-                  <Button
-                    type="submit"
-                    loading={sending}
-                    disabled={!hasMeaningfulChatContent(replyText) && !selectedFile}
-                    icon={Send}
-                    className="!px-4 !py-2 sm:!px-5 sm:!py-2.5 text-xs sm:text-sm shrink-0 bg-primary-700 hover:bg-primary-800 text-white font-bold"
-                  >
-                    Kirim Pesan
-                  </Button>
-                </div>
+                <Button
+                  type="submit"
+                  loading={sending}
+                  disabled={!hasMeaningfulChatContent(replyText) && !selectedFile}
+                  icon={Send}
+                  className="!px-3.5 !py-2.5 sm:!px-5 sm:!py-3 text-xs sm:text-sm shrink-0 bg-primary-700 hover:bg-primary-800 text-white font-bold"
+                >
+                  Kirim
+                </Button>
               </form>
             </>
           ) : (

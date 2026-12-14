@@ -16,7 +16,7 @@ import useAuth from "@/hooks/useAuth";
 import { API_ENDPOINTS } from "@/utils/endpoints";
 import { get, upload, post } from "@/utils/request";
 import { formatTime, fileUrl } from "@/utils/format";
-import { isRichHtml, sanitizeChatHtml } from "@/utils/chatFormat";
+import { renderChatMessageHtml } from "@/utils/chatFormat";
 import { playChatNotificationSound } from "@/utils/sound";
 
 const QUICK_SUGGESTIONS = [
@@ -423,17 +423,14 @@ export default function HelpButton() {
                             Customer Care
                           </span>
                         )}
-                        {m.message &&
-                          (isRichHtml(m.message) ? (
-                            <div
-                              className="chat-rich-content"
-                              dangerouslySetInnerHTML={{ __html: sanitizeChatHtml(m.message) }}
-                            />
-                          ) : (
-                            <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-left">
-                              {m.message}
-                            </p>
-                          ))}
+                        {m.message && (
+                          <div
+                            className="chat-rich-content"
+                            dangerouslySetInnerHTML={{
+                              __html: renderChatMessageHtml(m.message),
+                            }}
+                          />
+                        )}
                         {m.attachment && (
                           <div className="mt-2 overflow-hidden rounded-xl">
                             <a
