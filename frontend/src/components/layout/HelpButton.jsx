@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import {
   MessagesSquare,
   X,
@@ -9,12 +9,14 @@ import {
   CheckCheck,
   Headphones,
   Sparkles,
+  ArrowDown,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import useAuth from "@/hooks/useAuth";
 import { API_ENDPOINTS } from "@/utils/endpoints";
 import { get, upload, post } from "@/utils/request";
 import { formatTime, fileUrl } from "@/utils/format";
+import { isRichHtml, sanitizeChatHtml } from "@/utils/chatFormat";
 import { playChatNotificationSound } from "@/utils/sound";
 
 const QUICK_SUGGESTIONS = [
@@ -26,12 +28,14 @@ const QUICK_SUGGESTIONS = [
 
 export default function HelpButton() {
   const { user } = useAuth();
+  const userId = user?.id;
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [showJumpToBottom, setShowJumpToBottom] = useState(false);
   const [inputMessage, setInputMessage] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
   const [filePreview, setFilePreview] = useState(null);
@@ -41,13 +45,15 @@ export default function HelpButton() {
   const chatBodyRef = useRef(null);
   const messagesEndRef = useRef(null);
   const isNearBottomRef = useRef(true);
+  const pendingScrollRestoreRef = useRef(null);
+  const loadingMoreRef = useRef(false);
   const prevUnreadRef = useRef(null);
   const latestIdRef = useRef(null);
   const seenIdsRef = useRef(new Set());
 
   // Ambil unread counter saat tertutup & bunyikan notifikasi jika ada pesan baru dari admin
   const fetchUnread = useCallback(async () => {
-    if (!user || isOpen) return;
+    if (!userId || isOpen) return;
     try {
       const res = await get(API_ENDPOINTS.CHAT.UNREAD);
       const current = Number(res.data?.unread || 0);
@@ -57,17 +63,19 @@ export default function HelpButton() {
       prevUnreadRef.current = current;
       setUnreadCount(current);
     } catch {}
-  }, [user, isOpen]);
+  }, [userId, isOpen]);
 
   // Ambil 50 pesan awal saat chat dibuka
   const fetchInitialMessages = useCallback(async () => {
-    if (!user) return;
+    if (!userId) return;
     setLoading(true);
     try {
       const res = await get(API_ENDPOINTS.CHAT.MESSAGES, { limit: 50 });
       const list = res.data || [];
       seenIdsRef.current = new Set(list.map((m) => m.id));
       latestIdRef.current = list.length > 0 ? list[list.length - 1]?.id : null;
+      isNearBottomRef.current = true;
+      setShowJumpToBottom(false);
       setMessages(list);
       setHasMore(!!res.hasMore);
       prevUnreadRef.current = 0;
@@ -82,17 +90,19 @@ export default function HelpButton() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [userId]);
 
   // Infinite scroll memuat 50 pesan sebelumnya (ke atas)
   const loadOlderMessages = async () => {
-    if (!hasMore || loadingMore || messages.length === 0) return;
+    if (!hasMore || loadingMoreRef.current || messages.length === 0) return;
     const oldestId = messages[0]?.id;
     if (!oldestId) return;
 
+    loadingMoreRef.current = true;
     setLoadingMore(true);
     const container = chatBodyRef.current;
     const prevScrollHeight = container ? container.scrollHeight : 0;
+    const prevScrollTop = container ? container.scrollTop : 0;
 
     try {
       const res = await get(API_ENDPOINTS.CHAT.MESSAGES, {
@@ -104,30 +114,35 @@ export default function HelpButton() {
 
       if (older.length > 0) {
         older.forEach((m) => seenIdsRef.current.add(m.id));
+        if (container) {
+          pendingScrollRestoreRef.current = { prevScrollHeight, prevScrollTop };
+        }
         setMessages((prev) => {
           const existingIds = new Set(prev.map((m) => m.id));
           const filtered = older.filter((m) => !existingIds.has(m.id));
           return [...filtered, ...prev];
         });
-
-        // Pertahankan posisi scroll agar tidak melompat
-        requestAnimationFrame(() => {
-          if (container) {
-            const newScrollHeight = container.scrollHeight;
-            container.scrollTop = newScrollHeight - prevScrollHeight;
-          }
-        });
       }
     } catch (err) {
       console.warn("Gagal memuat pesan sebelumnya:", err);
     } finally {
+      loadingMoreRef.current = false;
       setLoadingMore(false);
     }
   };
 
+  useLayoutEffect(() => {
+    const pending = pendingScrollRestoreRef.current;
+    const container = chatBodyRef.current;
+    if (!pending || !container) return;
+    pendingScrollRestoreRef.current = null;
+    const diff = container.scrollHeight - pending.prevScrollHeight;
+    container.scrollTop = pending.prevScrollTop + diff;
+  }, [messages.length]);
+
   // Polling pesan baru secara real-time + notif suara saat admin membalas
   const pollNewMessages = useCallback(async () => {
-    if (!user || !isOpen || loading) return;
+    if (!userId || !isOpen || loading || loadingMoreRef.current) return;
     const latestId = latestIdRef.current;
 
     try {
@@ -145,14 +160,18 @@ export default function HelpButton() {
           playChatNotificationSound();
         }
 
+        const el = chatBodyRef.current;
+        const shouldAutoScroll =
+          !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+
         setMessages((prev) => {
           const existingIds = new Set(prev.map((m) => m.id));
           const filtered = freshMessages.filter((m) => !existingIds.has(m.id));
           return filtered.length > 0 ? [...prev, ...filtered] : prev;
         });
 
-        // Auto scroll ke bawah jika user memang sedang berada di bawah
-        if (isNearBottomRef.current && chatBodyRef.current) {
+        // Hanya auto-scroll ke bawah jika user memang sedang di posisi bawah
+        if (shouldAutoScroll && chatBodyRef.current) {
           setTimeout(() => {
             if (chatBodyRef.current) {
               chatBodyRef.current.scrollTop = chatBodyRef.current.scrollHeight;
@@ -161,45 +180,48 @@ export default function HelpButton() {
         }
       }
     } catch {}
-  }, [user, isOpen, loading]);
+  }, [userId, isOpen, loading]);
 
   // Polling unread saat tertutup
   useEffect(() => {
-    if (!isOpen && user) {
+    if (!isOpen && userId) {
       fetchUnread();
       const interval = setInterval(fetchUnread, 4000);
       return () => clearInterval(interval);
     }
-  }, [isOpen, user, fetchUnread]);
+  }, [isOpen, userId, fetchUnread]);
 
   // Load awal pesan saat chat dibuka
   useEffect(() => {
-    if (isOpen && user) {
+    if (isOpen && userId) {
       fetchInitialMessages();
     } else {
       setMessages([]);
       setHasMore(false);
+      setShowJumpToBottom(false);
       latestIdRef.current = null;
       seenIdsRef.current = new Set();
     }
-  }, [isOpen, user, fetchInitialMessages]);
+  }, [isOpen, userId, fetchInitialMessages]);
 
   // Polling pesan baru setiap 3 detik saat terbuka (walaupun percakapan awal kosong)
   useEffect(() => {
-    if (isOpen && user && !loading) {
+    if (isOpen && userId && !loading) {
       const timer = setInterval(pollNewMessages, 3000);
       return () => clearInterval(timer);
     }
-  }, [isOpen, user, loading, pollNewMessages]);
+  }, [isOpen, userId, loading, pollNewMessages]);
 
   const handleScroll = () => {
     const el = chatBodyRef.current;
     if (!el) return;
-    // Cek apakah posisi scroll berada di bagian bawah
-    isNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < 120;
+    isNearBottomRef.current = nearBottom;
+    setShowJumpToBottom(!nearBottom && el.scrollHeight > el.clientHeight + 160);
 
     // Trigger infinite scroll saat mendekati bagian atas (scrollTop <= 30px)
-    if (el.scrollTop <= 30 && hasMore && !loadingMore && !loading) {
+    if (el.scrollTop <= 30 && hasMore && !loadingMoreRef.current && !loading) {
       loadOlderMessages();
     }
   };
@@ -322,11 +344,12 @@ export default function HelpButton() {
             </div>
 
             {/* Body Percakapan dengan Infinite Scroll */}
-            <div
-              ref={chatBodyRef}
-              onScroll={handleScroll}
-              className="flex-1 overflow-y-auto bg-slate-50 p-4 space-y-3"
-            >
+            <div className="relative flex-1 min-h-0 flex flex-col">
+              <div
+                ref={chatBodyRef}
+                onScroll={handleScroll}
+                className="flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] bg-slate-50 p-4 space-y-3"
+              >
               {/* Infinite Scroll Indicator / Button ke atas */}
               {hasMore && (
                 <div className="py-1 text-center">
@@ -400,11 +423,17 @@ export default function HelpButton() {
                             Customer Care
                           </span>
                         )}
-                        {m.message && (
-                          <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-left">
-                            {m.message}
-                          </p>
-                        )}
+                        {m.message &&
+                          (isRichHtml(m.message) ? (
+                            <div
+                              className="chat-rich-content"
+                              dangerouslySetInnerHTML={{ __html: sanitizeChatHtml(m.message) }}
+                            />
+                          ) : (
+                            <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-left">
+                              {m.message}
+                            </p>
+                          ))}
                         {m.attachment && (
                           <div className="mt-2 overflow-hidden rounded-xl">
                             <a
@@ -437,6 +466,25 @@ export default function HelpButton() {
                 })
               )}
               <div ref={messagesEndRef} />
+            </div>
+
+              {showJumpToBottom && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (chatBodyRef.current) {
+                      chatBodyRef.current.scrollTo({
+                        top: chatBodyRef.current.scrollHeight,
+                        behavior: "smooth",
+                      });
+                    }
+                  }}
+                  className="absolute bottom-3 right-4 z-10 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11px] font-extrabold text-primary-700 shadow-lg ring-1 ring-slate-200 hover:bg-primary-50 transition"
+                >
+                  <ArrowDown className="h-3.5 w-3.5" />
+                  <span>Pesan Terbaru</span>
+                </button>
+              )}
             </div>
 
             {/* Preview Foto Jika Ada */}

@@ -40,6 +40,7 @@ const EMPTY_BANK_FORM = {
   customBank: "",
   accountNumber: "",
   accountName: "",
+  amount: "",
 };
 
 function resolveBankName(form) {
@@ -47,7 +48,7 @@ function resolveBankName(form) {
   return form.bank === "Lainnya" ? (form.customBank || "").trim() : form.bank;
 }
 
-function validateBankForm(form) {
+function validateBankForm(form, { requireAmount = false } = {}) {
   const errs = {};
   if (!form.bank) {
     errs.bank = "Pilih bank terlebih dahulu";
@@ -61,6 +62,12 @@ function validateBankForm(form) {
   if (!form.accountName.trim() || form.accountName.trim().length < 2) {
     errs.accountName = "Nama pemilik rekening wajib diisi";
   }
+  if (requireAmount) {
+    const amt = Number(digitsOnly(form.amount));
+    if (!amt || amt < 10000) {
+      errs.amount = "Nominal pencairan minimal Rp 10.000";
+    }
+  }
   return errs;
 }
 
@@ -71,9 +78,33 @@ function BankAccountFormFields({
   bankLabel = "Bank Tujuan Pencairan",
   numberPlaceholder = "Contoh: 1234567890",
   namePlaceholder = "Sesuai buku tabungan / KTP",
+  showAmount = false,
 }) {
   return (
     <div className="space-y-3.5 text-left">
+      {showAmount && (
+        <div>
+          <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+            Nominal Pencairan (Rp)
+          </label>
+          <input
+            type="text"
+            inputMode="numeric"
+            value={
+              form.amount
+                ? "Rp " + new Intl.NumberFormat("id-ID").format(Number(digitsOnly(form.amount)))
+                : ""
+            }
+            onChange={(e) => onChange("amount", digitsOnly(e.target.value).slice(0, 12))}
+            placeholder="Contoh: Rp 5.000.000"
+            className={`w-full rounded-2xl border bg-slate-50 px-3.5 py-3 text-sm font-black text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none transition ${
+              errors.amount ? "border-red-400 focus:border-red-500" : "border-slate-200 focus:border-primary-600"
+            }`}
+          />
+          {errors.amount && <p className="mt-1 text-xs font-bold text-red-500">{errors.amount}</p>}
+        </div>
+      )}
+
       <div>
         <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
           {bankLabel}
@@ -358,9 +389,14 @@ export default function LevelLockModal({
 
   const handleDisburseSubmit = (e) => {
     e.preventDefault();
-    const errs = validateBankForm(disburseBankForm);
+    const errs = validateBankForm(disburseBankForm, { requireAmount: true });
     setDisburseErrors(errs);
     if (Object.keys(errs).length > 0) return;
+
+    const enteredAmt = digitsOnly(disburseBankForm.amount);
+    if (enteredAmt) {
+      setPindahNominal(enteredAmt);
+    }
 
     if (state === "level2_transfer") {
       startDelayedTransition(
@@ -515,6 +551,7 @@ export default function LevelLockModal({
                   errors={disburseErrors}
                   onChange={updateDisburseField}
                   bankLabel="Bank Tujuan Pencairan"
+                  showAmount
                 />
               </div>
 

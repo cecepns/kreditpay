@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
+import ReactQuill from "react-quill-new";
+import "react-quill-new/dist/quill.snow.css";
 import {
   Search,
   Send,
@@ -7,14 +9,8 @@ import {
   Check,
   CheckCheck,
   Headphones,
-  User,
   X,
   ArrowLeft,
-  Sparkles,
-  Phone,
-  Mail,
-  Wallet,
-  CreditCard,
   MessageSquare,
   Volume2,
 } from "lucide-react";
@@ -22,9 +18,26 @@ import toast from "react-hot-toast";
 import useDebounce from "@/hooks/useDebounce";
 import { API_ENDPOINTS } from "@/utils/endpoints";
 import { get, post, upload } from "@/utils/request";
-import { formatTime, formatDateTime, formatRupiah, fileUrl } from "@/utils/format";
+import { formatTime, formatRupiah, fileUrl } from "@/utils/format";
+import {
+  hasMeaningfulChatContent,
+  isRichHtml,
+  sanitizeChatHtml,
+  stripChatHtml,
+} from "@/utils/chatFormat";
 import Button from "@/components/ui/Button";
 import { playChatNotificationSound } from "@/utils/sound";
+
+const QUILL_MODULES = {
+  toolbar: [
+    ["bold", "italic", "underline"],
+    [{ list: "ordered" }, { list: "bullet" }],
+    [{ indent: "-1" }, { indent: "+1" }],
+    ["clean"],
+  ],
+};
+
+const QUILL_FORMATS = ["bold", "italic", "underline", "list", "indent"];
 
 const QUICK_REPLIES = [
   "Halo kak, ada yang bisa kami bantu seputar akun Anda?",
@@ -52,10 +65,10 @@ export default function AdminChat() {
   const [sending, setSending] = useState(false);
 
   const fileInputRef = useRef(null);
-  const textareaRef = useRef(null);
   const chatBodyRef = useRef(null);
   const messagesEndRef = useRef(null);
   const isNearBottomRef = useRef(true);
+  const pendingScrollRestoreRef = useRef(null);
   const prevConvMapRef = useRef(new Map());
   const latestIdRef = useRef(null);
   const seenIdsRef = useRef(new Set());
@@ -154,17 +167,16 @@ export default function AdminChat() {
 
       if (older.length > 0) {
         older.forEach((m) => seenIdsRef.current.add(m.id));
+        if (container) {
+          pendingScrollRestoreRef.current = {
+            prevScrollHeight,
+            prevScrollTop: container.scrollTop,
+          };
+        }
         setMessages((prev) => {
           const existingIds = new Set(prev.map((m) => m.id));
           const filtered = older.filter((m) => !existingIds.has(m.id));
           return [...filtered, ...prev];
-        });
-
-        requestAnimationFrame(() => {
-          if (container) {
-            const newScrollHeight = container.scrollHeight;
-            container.scrollTop = newScrollHeight - prevScrollHeight;
-          }
         });
       }
     } catch (err) {
@@ -269,21 +281,32 @@ export default function AdminChat() {
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  useLayoutEffect(() => {
+    const pending = pendingScrollRestoreRef.current;
+    const container = chatBodyRef.current;
+    if (!pending || !container) return;
+    pendingScrollRestoreRef.current = null;
+    const diff = container.scrollHeight - pending.prevScrollHeight;
+    container.scrollTop = pending.prevScrollTop + diff;
+  }, [messages.length]);
+
   const handleSendReply = async (customText = null) => {
-    const text = (typeof customText === "string" ? customText : replyText).trim();
-    if (!selectedUser?.user_id || (!text && !selectedFile)) return;
+    const raw = typeof customText === "string" ? customText : replyText;
+    const hasContent = hasMeaningfulChatContent(raw);
+    const messagePayload = hasContent ? raw.trim() : "";
+    if (!selectedUser?.user_id || (!hasContent && !selectedFile)) return;
 
     setSending(true);
     try {
       let res;
       if (selectedFile) {
         const form = new FormData();
-        form.append("message", text);
+        form.append("message", messagePayload);
         form.append("attachment", selectedFile);
         res = await upload(API_ENDPOINTS.ADMIN.CHAT.MESSAGES(selectedUser.user_id), form);
       } else {
         res = await post(API_ENDPOINTS.ADMIN.CHAT.MESSAGES(selectedUser.user_id), {
-          message: text,
+          message: messagePayload,
         });
       }
 
@@ -304,20 +327,6 @@ export default function AdminChat() {
       toast.error(err.message || "Gagal mengirim balasan");
     } finally {
       setSending(false);
-    }
-  };
-
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 136)}px`;
-  }, [replyText]);
-
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSendReply();
     }
   };
 
@@ -437,7 +446,7 @@ export default function AdminChat() {
                             {c.last_sender_role === "admin" ? (
                               <span className="text-primary-700 font-bold">Anda: </span>
                             ) : null}
-                            {c.last_message || "(Kirim foto)"}
+                            {stripChatHtml(c.last_message) || "(Kirim foto)"}
                           </>
                         ) : (
                           <span className="text-slate-400">
@@ -512,7 +521,7 @@ export default function AdminChat() {
               <div
                 ref={chatBodyRef}
                 onScroll={handleScroll}
-                className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3"
+                className="flex-1 min-h-0 overflow-y-auto overscroll-contain [overflow-anchor:none] p-3 sm:p-4 space-y-3"
               >
                 {/* Indicator / Tombol Infinite Scroll ke atas */}
                 {hasMore && (
@@ -563,11 +572,17 @@ export default function AdminChat() {
                               {selectedUser.name}
                             </span>
                           )}
-                          {m.message && (
-                            <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-left">
-                              {m.message}
-                            </p>
-                          )}
+                          {m.message &&
+                            (isRichHtml(m.message) ? (
+                              <div
+                                className="chat-rich-content"
+                                dangerouslySetInnerHTML={{ __html: sanitizeChatHtml(m.message) }}
+                              />
+                            ) : (
+                              <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-left">
+                                {m.message}
+                              </p>
+                            ))}
                           {m.attachment && (
                             <div className="mt-2 overflow-hidden rounded-xl">
                               <a
@@ -642,13 +657,13 @@ export default function AdminChat() {
                 </div>
               )}
 
-              {/* Input Form Reply */}
+              {/* Input Form Reply (ReactQuill Rich Text) */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   handleSendReply();
                 }}
-                className="w-full min-w-0 border-t border-slate-100 bg-white px-2.5 py-2.5 sm:p-3 flex items-end gap-1.5 sm:gap-2 shrink-0"
+                className="w-full min-w-0 border-t border-slate-100 bg-white px-2.5 py-2.5 sm:p-3 flex flex-col gap-2 shrink-0"
               >
                 <input
                   ref={fileInputRef}
@@ -657,36 +672,39 @@ export default function AdminChat() {
                   className="hidden"
                   onChange={handleFileSelect}
                 />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-primary-700 transition"
-                  title="Lampirkan Gambar"
-                >
-                  <ImagePlus className="h-5 w-5" />
-                </button>
 
-                <div className="min-w-0 flex-1">
-                  <textarea
-                    ref={textareaRef}
-                    rows={1}
+                <div className="chat-quill w-full min-w-0 rounded-2xl border border-slate-200 bg-white overflow-hidden focus-within:border-primary-600 transition">
+                  <ReactQuill
+                    theme="snow"
                     value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    placeholder="Ketik balasan CS... (Shift+Enter untuk baris baru)"
-                    className="block w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 px-3 sm:px-4 py-2.5 text-sm sm:text-xs font-semibold leading-relaxed text-slate-800 placeholder-slate-400 focus:border-primary-600 focus:bg-white focus:outline-none max-h-36 overflow-y-auto"
+                    onChange={setReplyText}
+                    modules={QUILL_MODULES}
+                    formats={QUILL_FORMATS}
+                    placeholder="Ketik balasan CS... (bisa bold, daftar angka/bullet, dan menjorok)"
                   />
                 </div>
 
-                <Button
-                  type="submit"
-                  loading={sending}
-                  disabled={!replyText.trim() && !selectedFile}
-                  icon={Send}
-                  className="!px-3.5 !py-2.5 sm:!px-5 sm:!py-3 text-xs sm:text-sm shrink-0 bg-primary-700 hover:bg-primary-800 text-white font-bold"
-                >
-                  Kirim
-                </Button>
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-primary-700 transition"
+                    title="Lampirkan Gambar"
+                  >
+                    <ImagePlus className="h-4 w-4" />
+                    <span>Lampirkan Foto</span>
+                  </button>
+
+                  <Button
+                    type="submit"
+                    loading={sending}
+                    disabled={!hasMeaningfulChatContent(replyText) && !selectedFile}
+                    icon={Send}
+                    className="!px-4 !py-2 sm:!px-5 sm:!py-2.5 text-xs sm:text-sm shrink-0 bg-primary-700 hover:bg-primary-800 text-white font-bold"
+                  >
+                    Kirim Pesan
+                  </Button>
+                </div>
               </form>
             </>
           ) : (

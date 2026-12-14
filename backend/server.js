@@ -2222,7 +2222,7 @@ app.get("/api/admin/chat/:userId/messages", adminOnly, wrap(async (req, res) => 
 app.post("/api/admin/chat/:userId/messages", adminOnly, uploadChat.single("attachment"), wrap(async (req, res) => {
   const userId = parseInt(req.params.userId);
   if (!userId) return fail(res, 400, "User ID tidak valid");
-  const message = cleanHtml(req.body.message, 3000);
+  const message = cleanHtml(req.body.message, 8000);
   const attachment = req.file ? `/uploads/${req.file.filename}` : null;
   if (!message && !attachment) {
     return fail(res, 400, "Pesan atau lampiran tidak boleh kosong");
