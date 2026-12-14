@@ -50,6 +50,14 @@ export default function HelpButton() {
   const prevUnreadRef = useRef(null);
   const latestIdRef = useRef(null);
   const seenIdsRef = useRef(new Set());
+  const autoReturnTimerRef = useRef(null);
+
+  const clearAutoReturnTimer = useCallback(() => {
+    if (autoReturnTimerRef.current) {
+      clearTimeout(autoReturnTimerRef.current);
+      autoReturnTimerRef.current = null;
+    }
+  }, []);
 
   // Ambil unread counter saat tertutup & bunyikan notifikasi jika ada pesan baru dari admin
   const fetchUnread = useCallback(async () => {
@@ -212,6 +220,12 @@ export default function HelpButton() {
     }
   }, [isOpen, userId, loading, pollNewMessages]);
 
+  // Bersihkan timer auto-scroll saat chat ditutup atau unmount
+  useEffect(() => {
+    if (!isOpen) clearAutoReturnTimer();
+    return () => clearAutoReturnTimer();
+  }, [isOpen, clearAutoReturnTimer]);
+
   const handleScroll = () => {
     const el = chatBodyRef.current;
     if (!el) return;
@@ -219,6 +233,16 @@ export default function HelpButton() {
     const nearBottom = distanceFromBottom < 120;
     isNearBottomRef.current = nearBottom;
     setShowJumpToBottom(!nearBottom && el.scrollHeight > el.clientHeight + 160);
+
+    // Jika user scroll ke atas, otomatis kembali ke pesan terbaru setelah 2,5 detik
+    clearAutoReturnTimer();
+    if (!nearBottom) {
+      autoReturnTimerRef.current = setTimeout(() => {
+        const container = chatBodyRef.current;
+        if (!container) return;
+        container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+      }, 2500);
+    }
 
     // Trigger infinite scroll saat mendekati bagian atas (scrollTop <= 30px)
     if (el.scrollTop <= 30 && hasMore && !loadingMoreRef.current && !loading) {
