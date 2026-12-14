@@ -234,14 +234,15 @@ export default function HelpButton() {
     isNearBottomRef.current = nearBottom;
     setShowJumpToBottom(!nearBottom && el.scrollHeight > el.clientHeight + 160);
 
-    // Jika user scroll ke atas, otomatis kembali ke pesan terbaru setelah 2,5 detik
+    // Jika user scroll ke atas, otomatis kembali ke pesan terbaru setelah 1 detik
     clearAutoReturnTimer();
     if (!nearBottom) {
       autoReturnTimerRef.current = setTimeout(() => {
+        autoReturnTimerRef.current = null;
         const container = chatBodyRef.current;
         if (!container) return;
         container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
-      }, 2500);
+      }, 1000);
     }
 
     // Trigger infinite scroll saat mendekati bagian atas (scrollTop <= 30px)
